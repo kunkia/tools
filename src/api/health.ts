@@ -1,7 +1,8 @@
-import { json, preflight, type PagesContext } from '../_lib/http';
+import { json, preflight, type ApiHandler } from './http';
 
-export const onRequest = async (context: PagesContext): Promise<Response> => {
-  const method = context.request.method;
+/** GET /api/health */
+export const health: ApiHandler = async (request) => {
+  const method = request.method;
   if (method === 'OPTIONS') return preflight();
   if (method !== 'GET' && method !== 'HEAD') {
     return json({ ok: false, error: 'method_not_allowed' }, 405);

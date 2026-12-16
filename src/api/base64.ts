@@ -1,5 +1,5 @@
-import { Base64Error, decodeBase64ToText, encodeUtf8ToBase64 } from '../../src/shared/base64';
-import { json, preflight, readJsonBody, type PagesContext } from '../_lib/http';
+import { Base64Error, decodeBase64ToText, encodeUtf8ToBase64 } from '../shared/base64';
+import { json, preflight, readJsonBody, type ApiHandler } from './http';
 
 /**
  * POST /api/base64
@@ -7,12 +7,12 @@ import { json, preflight, readJsonBody, type PagesContext } from '../_lib/http';
  *         urlSafe?: boolean, padding?: boolean, wrap?: number }
  * Response: { ok: true, result: string } | { ok: false, error: string, detail?: string }
  */
-export const onRequest = async (context: PagesContext): Promise<Response> => {
-  const method = context.request.method;
+export const base64: ApiHandler = async (request) => {
+  const method = request.method;
   if (method === 'OPTIONS') return preflight();
   if (method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
-  const parsed = await readJsonBody(context.request);
+  const parsed = await readJsonBody(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 

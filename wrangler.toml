@@ -1,3 +1,15 @@
 name = "dev-tools"
 compatibility_date = "2025-10-01"
-pages_build_output_dir = "dist"
+main = "src/worker.ts"
+upload_source_maps = true
+
+# Static site (the build output) served by the Worker.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+# Only /api/* invokes the Worker; every other request is served directly as a
+# static asset, which is free and unlimited on Workers.
+run_worker_first = ["/api/*"]
+
+[observability]
+enabled = true

@@ -1,11 +1,3 @@
-export interface PagesContext {
-  request: Request;
-  env: unknown;
-  params: Record<string, string | string[]>;
-  next?: () => Promise<Response>;
-  waitUntil?: (promise: Promise<unknown>) => void;
-}
-
 export const CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
@@ -51,3 +43,6 @@ export async function readJsonBody(request: Request): Promise<BodyResult> {
   }
   return { ok: true, body: parsed as Record<string, unknown> };
 }
+
+/** A single API handler: takes the incoming request, returns a Response. */
+export type ApiHandler = (request: Request) => Promise<Response>;

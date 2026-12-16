@@ -1,6 +1,6 @@
 # 开发工具箱（Dev Tools）
 
-一组运行在浏览器本地的开发者小工具，静态资源 + Cloudflare Pages Functions，可直接部署到 Cloudflare Pages，无需自建服务器。
+一组运行在浏览器本地的开发者小工具，静态资源 + 一个轻量 API 层，部署在 **Cloudflare Workers（Static Assets）**，无需自建服务器。
 
 当前包含：
 
@@ -14,7 +14,7 @@
 - Node.js ≥ 18（开发机使用 nvm 管理的 v24.14.1）
 - 原生 TypeScript + HTML/CSS，无前端框架
 - esbuild 打包（前端 + Obscura 引擎浏览器包）
-- Wrangler 4：本地预览与部署（Cloudflare Pages + Pages Functions）
+- Wrangler 4：本地预览与部署（Cloudflare Workers + Static Assets）
 
 ## 目录结构
 
@@ -43,20 +43,20 @@ tools/
 │  │        └─ obscura.ts      # Obscura 适配器
 │  ├─ entries/                 # 三个页面入口（home / base64 / obfuscator）
 │  ├─ pages/                   # HTML 模板（构建时注入 bootstrap）
-│  └─ styles/app.css           # 全局样式与深浅色调色板
-├─ functions/
-│  ├─ _lib/http.ts             # JSON 响应、CORS、请求体读取与 512KB 限制
-│  └─ api/
-│     ├─ health.ts             # GET  /api/health
-│     ├─ base64.ts             # POST /api/base64
-│     └─ obfuscate.ts          # POST /api/obfuscate
+│  ├─ styles/app.css           # 全局样式与深浅色调色板
+│  ├─ api/                     # API 层（Workers 运行时）
+│  │  ├─ http.ts               # JSON 响应、CORS、请求体读取与 512KB 限制
+│  │  ├─ health.ts             # GET  /api/health
+│  │  ├─ base64.ts             # POST /api/base64
+│  │  └─ obfuscate.ts          # POST /api/obfuscate
+│  └─ worker.ts                # Worker 入口：/api/* 路由分发，其余交给 ASSETS
 ├─ scripts/
 │  ├─ build.mjs                # 构建：引擎包、CSS、页面 JS、HTML 输出到 dist/
 │  └─ obscura-cli.mjs          # 本地 CLI：npm run obscura:cli -- input.js -o output.js
 ├─ tests/
 │  ├─ run.mjs                  # 单测：Base64 向量/边界 + 混淆三档预设运行一致性
 │  └─ e2e-browser.mjs          # 可选：无头 Edge/Chrome CDP 冒烟测试
-├─ wrangler.toml               # Pages 配置（pages_build_output_dir = dist）
+├─ wrangler.toml               # Workers 配置（main = src/worker.ts，assets = dist）
 └─ package.json
 ```
 
@@ -66,35 +66,56 @@ tools/
 npm install
 
 npm run build        # 构建到 dist/
-npm run dev          # 构建 + wrangler pages dev dist（默认 http://localhost:8788）
-npm run deploy       # 构建 + wrangler pages deploy dist
+npm run dev          # 构建 + wrangler dev（默认 http://localhost:8788）
+npm run deploy       # 构建 + wrangler deploy（本地直接发布）
+npm run preview      # 构建 + wrangler versions upload（生成预览版本，不接管流量）
 npm run typecheck    # tsc --noEmit
 npm test             # 单元测试（12 项）
 npm run obscura:cli -- input.js -o output.js   # 原引擎 CLI
 ```
 
-## 部署到 Cloudflare Pages
+## 部署到 Cloudflare Workers
 
-Functions 运行在 Cloudflare Workers 运行时上（Serverless），**不需要自建云服务器**。
+页面是纯静态文件，API 运行在 Workers 运行时上，**不需要自建云服务器**。静态资源请求不计费也不占请求额度，只有 `/api/*` 会调用 Worker。
 
-方式一：命令行直传（推荐）
+### 配置要点（wrangler.toml）
 
-```bash
-npx wrangler login                 # 首次授权
-npm run deploy                     # 输出为 dist，Functions 自动打包上传
-# 首次会要求创建项目，例如命名为 dev-tools，之后访问 https://dev-tools.pages.dev
+```toml
+main = "src/worker.ts"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
 ```
 
-方式二：连接 Git 仓库
+- `run_worker_first = ["/api/*"]`：只有 `/api/*` 进 Worker，其余请求直接由 CDN 返回静态文件，路径和性能跟纯静态站一致。
+- 新增 API 时在 `src/api/` 写 handler，并在 `src/worker.ts` 的 `ROUTES` 里登记一条。
 
-- Build command：`npm run build`
-- Build output directory：`dist`
-- Functions 目录使用默认的 `functions/`
+### 方式一：连接 Git 仓库（推荐，push 即部署）
 
-说明：
+在 Cloudflare 控制台 **Workers & Pages → Create application → Import a repository**，选 `kunkia/tools`：
 
-- 静态资源与 API 全部在 Cloudflare 边缘运行；免费版 Functions 有 CPU 时间限制，**重的混淆请用页面本地计算**，`/api/obfuscate` 仅作为编程入口。
-- 纯静态部署也可行：只上传 `dist/` 即可，页面本身不依赖 API。
+| 字段 | 值 |
+|---|---|
+| 项目名称 | `dev-tools` |
+| 构建命令 | `npm run build` |
+| 部署命令 | `npx wrangler deploy` |
+| 预览命令 | 留空，或 `npx wrangler versions upload` |
+
+生产分支为 `main`，之后每次 push 自动构建部署，生成 `https://dev-tools.<子域>.workers.dev`。
+
+### 方式二：命令行发布
+
+```bash
+npx wrangler login      # 首次授权
+npm run deploy          # 构建 + wrangler deploy
+```
+
+### 说明
+
+- 免费版 Worker 有 CPU 时间限制（10ms/次），**重的混淆请用页面本地计算**，`/api/obfuscate` 仅作为编程入口。
+- 页面本身不依赖任何 API，纯静态托管同样可用（此时只剩 `dist/` 有意义）。
 
 ## 页面与全局设置
 
@@ -149,7 +170,9 @@ npm run deploy                     # 输出为 dist，Functions 自动打包上�
 2. 在 `src/pages/<id>.html` 添加模板，`src/shared/i18n.ts` 增加中英文文案。
 3. 在 `src/tools/registry.ts` 的 `TOOLS` 中追加一条（id、path、名称/描述 key、图标 SVG）。
 4. 在 `scripts/build.mjs` 的 `entries` 与 `pages` 列表中登记该页面。
-5. 如需服务端能力，在 `functions/api/` 新增函数。
+5. 如需服务端能力，在 `src/api/` 新增 handler（签名 `(request: Request) => Promise<Response>`），并在 `src/worker.ts` 的 `ROUTES` 中登记路径。
+
+绝大多数工具（二维码、图片水印等）算力都在浏览器端，新增时**不需要碰 `worker.ts`**，只有真正需要服务端的工具才加路由。
 
 新页面天然继承全局主题、语言与导航。
 

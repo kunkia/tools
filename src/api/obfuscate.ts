@@ -1,6 +1,6 @@
 import { ObfuscateSource } from '../../engine/src/core';
-import { createObscuraAdapter } from '../../src/tools/obfuscator/engine/obscura';
-import { json, preflight, readJsonBody, MAX_BODY_BYTES, type PagesContext } from '../_lib/http';
+import { createObscuraAdapter } from '../tools/obfuscator/engine/obscura';
+import { json, preflight, readJsonBody, MAX_BODY_BYTES, type ApiHandler } from './http';
 
 // Optional programmatic entry point. Heavy work still prefers the browser page;
 // this endpoint is subject to the Workers CPU time limit of your plan.
@@ -13,12 +13,12 @@ const BOOLEAN_OPTION_KEYS = adapter.options.map((o) => o.key);
  * Body: { source: string, engine?: "obscura", options?: Record<string, boolean> }
  * Response: { ok: true, engine, code, stats } | { ok: false, error, message? }
  */
-export const onRequest = async (context: PagesContext): Promise<Response> => {
-  const method = context.request.method;
+export const obfuscate: ApiHandler = async (request) => {
+  const method = request.method;
   if (method === 'OPTIONS') return preflight();
   if (method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
-  const parsed = await readJsonBody(context.request);
+  const parsed = await readJsonBody(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 
