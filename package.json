@@ -1,0 +1,25 @@
+{
+  "name": "dev-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted developer tools (Base64, JS VM obfuscator) deployable on Cloudflare Pages + Functions",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && wrangler pages dev dist --port 8788",
+    "deploy": "node scripts/build.mjs && wrangler pages deploy dist",
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/run.mjs",
+    "obscura:cli": "node scripts/obscura-cli.mjs"
+  },
+  "dependencies": {
+    "acorn": "^8.11.0",
+    "acorn-walk": "^8.3.5",
+    "astring": "^1.9.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

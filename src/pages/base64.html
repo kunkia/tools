@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-theme-pref="system" data-lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" id="metaThemeColor" content="#0f0f12">
+  <meta name="color-scheme" content="dark light">
+  <title>Base64 - Dev Tools</title>
+  <!--BOOTSTRAP-->
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="base64">
+  <header id="site-header" class="site-header"></header>
+  <main class="container tool-page">
+    <h1 class="page-title" data-i18n="tool.base64.name">Base64 Encoder / Decoder</h1>
+    <p class="page-sub" data-i18n="tool.base64.desc"></p>
+
+    <div class="b64-options">
+      <label class="check" data-i18n-title="b64.optUrlSafeDesc">
+        <input type="checkbox" id="b64UrlSafe">
+        <span data-i18n="b64.optUrlSafe"></span>
+      </label>
+      <label class="check" data-i18n-title="b64.optPaddingDesc">
+        <input type="checkbox" id="b64Padding" checked>
+        <span data-i18n="b64.optPadding"></span>
+      </label>
+      <label class="check" data-i18n-title="b64.optWrapDesc">
+        <input type="checkbox" id="b64Wrap">
+        <span data-i18n="b64.optWrap"></span>
+      </label>
+    </div>
+
+    <div class="b64-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <span data-i18n="b64.input"></span>
+          <span class="count" id="b64InCount">0</span>
+        </div>
+        <textarea id="b64Input" class="mono-input" spellcheck="false" data-i18n-ph="b64.inputPh"></textarea>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <span data-i18n="b64.output"></span>
+          <span class="count" id="b64OutCount">0</span>
+        </div>
+        <textarea id="b64Output" class="mono-input" spellcheck="false" readonly data-i18n-ph="b64.outputPh"></textarea>
+      </section>
+    </div>
+
+    <div class="b64-actions">
+      <button class="btn btn-primary" id="b64Encode" data-i18n="b64.encode"></button>
+      <button class="btn btn-secondary" id="b64Decode" data-i18n="b64.decode"></button>
+      <button class="btn btn-secondary" id="b64Swap" data-i18n="b64.swap"></button>
+      <button class="btn btn-secondary" id="b64Copy" data-i18n="b64.copy"></button>
+      <button class="btn btn-secondary" id="b64Download" data-i18n="b64.download"></button>
+      <button class="btn btn-secondary" id="b64Clear" data-i18n="b64.clear"></button>
+      <span class="status"><span class="status-dot idle" id="b64StatusDot"></span><span id="b64StatusText"></span></span>
+    </div>
+  </main>
+  <footer class="container site-footer">
+    <p data-i18n="home.note"></p>
+  </footer>
+  <script type="module" src="/assets/base64.js"></script>
+</body>
+</html>

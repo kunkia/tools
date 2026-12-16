@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-theme-pref="system" data-lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" id="metaThemeColor" content="#0f0f12">
+  <meta name="color-scheme" content="dark light">
+  <title>JS Obfuscator - Dev Tools</title>
+  <!--BOOTSTRAP-->
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="obfuscator">
+  <header id="site-header" class="site-header"></header>
+
+  <main class="container tool-page">
+    <div class="obf-layout">
+      <section class="panel editor-panel">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-obf-panel="editor" data-i18n="obf.navSource">Source</button>
+          <button type="button" class="tab" data-obf-panel="output" data-i18n="obf.navOutput">Output</button>
+        </div>
+
+        <div id="obfEditorPanel" class="panel-body">
+          <textarea id="obfSource" class="mono-input" spellcheck="false" data-i18n-ph="obf.editorPh"></textarea>
+          <div class="warnings-box" id="obfWarnings">
+            <div class="warn-title" data-i18n="obf.warn.title">Warning</div>
+            <div id="obfWarningsText"></div>
+          </div>
+          <div class="action-bar">
+            <button class="btn btn-primary" id="obfBtn" data-i18n="obf.obfuscate">Obfuscate</button>
+            <button class="btn btn-secondary" id="obfClear" data-i18n="obf.clear">Clear</button>
+            <span class="status"><span class="status-dot idle" id="obfStatusDot"></span><span id="obfStatusText"></span></span>
+          </div>
+        </div>
+
+        <div id="obfOutputPanel" class="panel-body hidden">
+          <pre id="obfOutput" class="output-area" data-empty=""></pre>
+          <div class="result-bar" id="obfDownloadBar">
+            <span class="result-info" id="obfDownloadInfo"></span>
+            <div class="result-actions">
+              <button class="btn btn-secondary btn-sm" id="obfRunBtn" data-i18n="obf.run">Run</button>
+              <button class="btn btn-primary btn-sm" id="obfDownloadBtn" data-i18n="obf.download">Download .js</button>
+            </div>
+          </div>
+          <div class="run-output hidden" id="obfRunOutput">
+            <div class="run-output-header">
+              <span data-i18n="obf.run.title">Execution Result</span>
+              <span class="run-status" id="obfRunStatus"></span>
+            </div>
+            <pre id="obfRunResult" class="run-result"></pre>
+          </div>
+          <div class="stats-bar">
+            <div class="stat"><span data-i18n="obf.stats.bytes">Bytecode</span> <span class="stat-value" id="statBytes">-</span></div>
+            <div class="stat"><span data-i18n="obf.stats.constants">Constants</span> <span class="stat-value" id="statConstants">-</span></div>
+            <div class="stat"><span data-i18n="obf.stats.warnings">Warnings</span> <span class="stat-value" id="statWarnings">0</span></div>
+            <div class="stat"><span data-i18n="obf.stats.excluded">Excluded functions</span> <span class="stat-value" id="statExcluded">-</span></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel options-panel">
+        <div class="panel-title" data-i18n="obf.options">Options</div>
+        <div class="preset-row" id="obfPresets"></div>
+        <div class="options-list" id="obfOptions"></div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="container tool-footer">
+    <p id="obfLicense"></p>
+    <p class="license-link">
+      <a href="https://github.com/kusoidev/js-vm-obfuscator" target="_blank" rel="noopener noreferrer">Obscura · GitHub</a>
+    </p>
+    <details class="limits">
+      <summary data-i18n="obf.limits.title">Known limitations</summary>
+      <p data-i18n="obf.limits.body"></p>
+    </details>
+  </footer>
+
+  <script src="/assets/obscura-browser.js"></script>
+  <script type="module" src="/assets/obfuscator.js"></script>
+</body>
+</html>

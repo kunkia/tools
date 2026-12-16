@@ -1,0 +1,223 @@
+export type Lang = 'zh' | 'en';
+
+type Dict = Record<string, string>;
+
+const en: Dict = {
+  'site.name': 'Dev Tools',
+  'theme.group': 'Theme',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
+  'theme.system': 'System',
+  'lang.group': 'Language',
+
+  'page.home.title': 'Dev Tools',
+  'page.base64.title': 'Base64 Encoder / Decoder - Dev Tools',
+  'page.obfuscator.title': 'JS Obfuscator - Dev Tools',
+
+  'home.tagline': 'Handy developer tools that run locally in your browser.',
+  'home.tools': 'Tools',
+  'home.open': 'Open tool',
+  'home.note': 'All tools compute locally in your browser — your data never leaves this device.',
+
+  'tool.base64.name': 'Base64 Encoder / Decoder',
+  'tool.base64.desc': 'Convert text to and from Base64. UTF-8 safe, with URL-safe, padding and line-wrap options.',
+  'tool.obfuscator.name': 'JS Code Obfuscator',
+  'tool.obfuscator.desc': 'Compile JavaScript into VM bytecode to protect your source logic. Powered by Obscura.',
+
+  'b64.input': 'Input',
+  'b64.output': 'Output',
+  'b64.inputPh': 'Type or paste text, or Base64 to decode…',
+  'b64.outputPh': 'Result will appear here…',
+  'b64.encode': 'Encode →',
+  'b64.decode': '← Decode',
+  'b64.swap': 'Swap',
+  'b64.copy': 'Copy',
+  'b64.download': 'Download .txt',
+  'b64.clear': 'Clear',
+  'b64.optUrlSafe': 'URL-safe',
+  'b64.optUrlSafeDesc': 'Use - and _ instead of + and /',
+  'b64.optPadding': 'Keep padding',
+  'b64.optPaddingDesc': 'Append = so the length is a multiple of 4',
+  'b64.optWrap': 'Wrap lines (76 chars)',
+  'b64.optWrapDesc': 'Insert a newline every 76 characters when encoding',
+  'b64.ready': 'Ready',
+  'b64.doneEncode': 'Encoded: {in} chars → {out} chars',
+  'b64.doneDecode': 'Decoded: {in} chars → {out} chars',
+  'b64.copied': 'Copied to clipboard',
+  'b64.copyFail': 'Copy failed — please copy manually',
+  'b64.encodeFail': 'Encoding failed: {msg}',
+  'b64.decodeFail': 'Decoding failed: {msg}',
+  'b64.errEmpty': 'input is empty',
+  'b64.errChar': 'invalid Base64 character "{ch}"',
+  'b64.errLength': 'invalid Base64 length',
+  'b64.errUtf8': 'decoded bytes are not valid UTF-8 text',
+
+  'obf.navSource': 'Source',
+  'obf.navOutput': 'Output',
+  'obf.options': 'Options',
+  'obf.preset.max': 'Maximum',
+  'obf.preset.balanced': 'Balanced',
+  'obf.preset.light': 'Light',
+  'obf.obfuscate': 'Obfuscate',
+  'obf.clear': 'Clear',
+  'obf.run': 'Run',
+  'obf.download': 'Download .js',
+  'obf.status.ready': 'Ready',
+  'obf.status.working': 'Obfuscating…',
+  'obf.status.done': 'Done',
+  'obf.status.failed': 'Failed',
+  'obf.status.noSource': 'No source code',
+  'obf.warn.title': 'Warning',
+  'obf.editorPh': "// Paste your JavaScript code here\n\nfunction hello(name) {\n  return 'Hello, ' + name;\n}\n\nconsole.log(hello('world'));",
+  'obf.opt.mangle.label': 'Identifier Mangling',
+  'obf.opt.mangle.desc': 'Rename all local variables to random strings',
+  'obf.opt.junk.label': 'Junk Expressions',
+  'obf.opt.junk.desc': 'Inject meaningless expressions to confuse static analysis',
+  'obf.opt.xor.label': 'XOR Bytecode Encryption',
+  'obf.opt.xor.desc': 'Encrypt bytecode with a per-build derived XOR key',
+  'obf.opt.minify.label': 'Minify Output',
+  'obf.opt.minify.desc': 'Strip whitespace and comments from the final output',
+  'obf.opt.debug.label': 'Debug Mode',
+  'obf.opt.debug.desc': 'Emit verbose VM logging to the console (development only)',
+  'obf.stats.bytes': 'Bytecode',
+  'obf.stats.constants': 'Constants',
+  'obf.stats.warnings': 'Warnings',
+  'obf.stats.excluded': 'Excluded functions',
+  'obf.stats.none': 'none',
+  'obf.download.info': 'Output: {size} KB · bytecode {bytes} bytes',
+  'obf.output.empty': 'Obfuscated output will appear here…',
+  'obf.run.title': 'Execution Result',
+  'obf.run.running': 'running…',
+  'obf.run.done': 'done',
+  'obf.run.error': 'error',
+  'obf.run.timeout': 'timed out',
+  'obf.run.empty': '(no output)',
+  'obf.run.timeoutMsg': 'Execution timed out after 5 seconds and was terminated.',
+  'obf.engine.obscura': 'Obscura (Community Edition)',
+  'obf.license': 'Obfuscation engine: Obscura (Community Edition) — free for personal / non-commercial use; commercial use requires a license from the original author.',
+  'obf.limits.title': 'Known limitations',
+  'obf.limits.body': 'Generators, tagged templates, runtime eval / new Function, import / export, extends Error / Array, recursion deeper than 1000 frames and mixed spread call args (fn(a, ...b, c)) are not supported. Functions marked with // @no-vm run as plain JavaScript.',
+  'obf.noEngine': 'Obfuscation engine failed to load. Please reload the page.',
+};
+
+const zh: Dict = {
+  'site.name': '开发工具箱',
+  'theme.group': '主题',
+  'theme.light': '浅色',
+  'theme.dark': '深色',
+  'theme.system': '跟随系统',
+  'lang.group': '语言',
+
+  'page.home.title': '开发工具箱',
+  'page.base64.title': 'Base64 编解码 - 开发工具箱',
+  'page.obfuscator.title': 'JS 代码混淆 - 开发工具箱',
+
+  'home.tagline': '一组常用开发工具，全部在浏览器本地运行。',
+  'home.tools': '工具列表',
+  'home.open': '打开工具',
+  'home.note': '所有工具均在浏览器本地计算，数据不会离开你的设备。',
+
+  'tool.base64.name': 'Base64 编解码',
+  'tool.base64.desc': '文本与 Base64 互转，支持 UTF-8 中文，可选 URL-safe、padding 与自动换行。',
+  'tool.obfuscator.name': 'JS 代码混淆',
+  'tool.obfuscator.desc': '将 JavaScript 编译为虚拟机字节码，保护源码逻辑，基于 Obscura 引擎。',
+
+  'b64.input': '输入',
+  'b64.output': '输出',
+  'b64.inputPh': '在此输入或粘贴待编码文本，或粘贴 Base64 进行解码…',
+  'b64.outputPh': '结果将显示在这里…',
+  'b64.encode': '编码 →',
+  'b64.decode': '← 解码',
+  'b64.swap': '交换',
+  'b64.copy': '复制',
+  'b64.download': '下载 .txt',
+  'b64.clear': '清空',
+  'b64.optUrlSafe': 'URL 安全',
+  'b64.optUrlSafeDesc': '用 - 和 _ 代替 + 和 /',
+  'b64.optPadding': '保留 = 填充',
+  'b64.optPaddingDesc': '补全末尾的 = 使长度为 4 的倍数',
+  'b64.optWrap': '自动换行（76 字符）',
+  'b64.optWrapDesc': '编码时每 76 个字符插入换行',
+  'b64.ready': '就绪',
+  'b64.doneEncode': '编码完成：{in} 字符 → {out} 字符',
+  'b64.doneDecode': '解码完成：{in} 字符 → {out} 字符',
+  'b64.copied': '已复制到剪贴板',
+  'b64.copyFail': '复制失败，请手动复制',
+  'b64.encodeFail': '编码失败：{msg}',
+  'b64.decodeFail': '解码失败：{msg}',
+  'b64.errEmpty': '输入为空',
+  'b64.errChar': '包含非法 Base64 字符“{ch}”',
+  'b64.errLength': 'Base64 长度不合法',
+  'b64.errUtf8': '解码结果不是有效的 UTF-8 文本',
+
+  'obf.navSource': '源代码',
+  'obf.navOutput': '输出',
+  'obf.options': '选项',
+  'obf.preset.max': '最强',
+  'obf.preset.balanced': '均衡',
+  'obf.preset.light': '轻量',
+  'obf.obfuscate': '开始混淆',
+  'obf.clear': '清空',
+  'obf.run': '运行',
+  'obf.download': '下载 .js',
+  'obf.status.ready': '就绪',
+  'obf.status.working': '混淆中…',
+  'obf.status.done': '完成',
+  'obf.status.failed': '失败',
+  'obf.status.noSource': '没有源代码',
+  'obf.warn.title': '提示',
+  'obf.editorPh': "// 在这里粘贴你的 JavaScript 代码\n\nfunction hello(name) {\n  return 'Hello, ' + name;\n}\n\nconsole.log(hello('world'));",
+  'obf.opt.mangle.label': '标识符混淆',
+  'obf.opt.mangle.desc': '将所有局部变量重命名为随机字符串',
+  'obf.opt.junk.label': '垃圾表达式',
+  'obf.opt.junk.desc': '注入不影响执行的无效表达式，干扰静态分析',
+  'obf.opt.xor.label': 'XOR 字节码加密',
+  'obf.opt.xor.desc': '使用每次构建派生的密钥加密字节码',
+  'obf.opt.minify.label': '输出压缩',
+  'obf.opt.minify.desc': '移除最终输出中的空白与注释',
+  'obf.opt.debug.label': '调试模式',
+  'obf.opt.debug.desc': '向控制台输出 VM 调试日志（仅用于开发）',
+  'obf.stats.bytes': '字节码',
+  'obf.stats.constants': '常量',
+  'obf.stats.warnings': '警告',
+  'obf.stats.excluded': '排除函数',
+  'obf.stats.none': '无',
+  'obf.download.info': '输出：{size} KB · 字节码 {bytes} 字节',
+  'obf.output.empty': '混淆结果将显示在这里…',
+  'obf.run.title': '执行结果',
+  'obf.run.running': '运行中…',
+  'obf.run.done': '完成',
+  'obf.run.error': '出错',
+  'obf.run.timeout': '已超时',
+  'obf.run.empty': '（无输出）',
+  'obf.run.timeoutMsg': '执行超过 5 秒，已强制终止。',
+  'obf.engine.obscura': 'Obscura（社区版）',
+  'obf.license': '混淆引擎：Obscura（社区版）——个人 / 非商用免费，商用需向原作者购买授权。',
+  'obf.limits.title': '已知限制',
+  'obf.limits.body': '不支持生成器（function*）、标签模板、运行时 eval / new Function、import / export、extends Error / Array、超过 1000 层的递归以及混合展开实参（fn(a, ...b, c)）。带 // @no-vm 注释的函数会以普通 JavaScript 运行。',
+  'obf.noEngine': '混淆引擎加载失败，请刷新页面重试。',
+};
+
+const DICTS: Record<Lang, Dict> = { en, zh };
+
+let currentLang: Lang = 'en';
+
+export function setLang(lang: Lang): void {
+  currentLang = lang === 'zh' ? 'zh' : 'en';
+}
+
+export function getLang(): Lang {
+  return currentLang;
+}
+
+export function t(key: string, vars?: Record<string, string | number>): string {
+  let str = DICTS[currentLang][key];
+  if (str == null) str = DICTS.en[key];
+  if (str == null) str = key;
+  if (vars) {
+    for (const k of Object.keys(vars)) {
+      str = str.split('{' + k + '}').join(String(vars[k]));
+    }
+  }
+  return str;
+}
