@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { vendorUglify } from './vendor-uglify.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
@@ -11,18 +12,21 @@ fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
 
 const abs = (p) => path.join(root, p);
 
-// 1) Obscura engine (browser IIFE that defines global `Obscura`)
+// 0) Regenerate the single-file uglify-js bundle used by the engine
+vendorUglify();
+
+// 1) nodejs_obfuscator engine (browser IIFE that defines global `NjsObf`)
 await build({
-  entryPoints: [abs('engine/src/browser.ts')],
+  entryPoints: [abs('engine-nodejs/browser.js')],
   bundle: true,
   format: 'iife',
-  globalName: 'Obscura',
+  globalName: 'NjsObf',
   platform: 'browser',
   target: ['es2020'],
   define: { 'process.env.NODE_ENV': '"production"' },
   minify: true,
   legalComments: 'none',
-  outfile: path.join(dist, 'assets/obscura-browser.js'),
+  outfile: path.join(dist, 'assets/njs-obf-browser.js'),
   logLevel: 'warning',
 });
 

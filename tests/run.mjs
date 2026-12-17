@@ -8,6 +8,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = path.join(root, '.tmp', 'test');
 fs.mkdirSync(tmp, { recursive: true });
 
+// The engine's vendored uglify-js bundle is generated; make sure it exists.
+{
+  const { vendorUglify } = await import(pathToFileURL(path.join(root, 'scripts/vendor-uglify.mjs')).href);
+  vendorUglify();
+}
+
 async function bundleTo(entry, outfile, platform, format) {
   await build({
     entryPoints: [path.join(root, entry)],
@@ -96,17 +102,23 @@ check('decode errors carry structured codes', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Obfuscator (Obscura adapter)
+// Obfuscator (nodejs_obfuscator adapter)
 // ---------------------------------------------------------------------------
-console.log('Obfuscator (Obscura)');
-const core = await bundleTo('engine/src/core.ts', 'engine-core.mjs', 'node', 'esm');
-const adapterMod = await bundleTo('src/tools/obfuscator/engine/obscura.ts', 'obscura-adapter.mjs', 'neutral', 'esm');
-const adapter = adapterMod.createObscuraAdapter({ ObfuscateSource: core.ObfuscateSource });
+console.log('Obfuscator (nodejs_obfuscator)');
+const engineMod = await bundleTo('engine-nodejs/browser.js', 'njs-obf-engine.mjs', 'node', 'esm');
+const ObfuscateSource = engineMod.ObfuscateSource || engineMod.default.ObfuscateSource;
+const adapterMod = await bundleTo('src/tools/obfuscator/engine/nodejs-vm.ts', 'nodejs-vm-adapter.mjs', 'node', 'esm');
+const adapter = adapterMod.createNodejsVmAdapter({ ObfuscateSource });
 
 check('adapter exposes options and presets', () => {
-  assert.equal(adapter.id, 'obscura');
-  assert.equal(adapter.options.length, 5);
-  assert.deepEqual(adapter.presets.map((p) => p.id), ['max', 'balanced', 'light']);
+  assert.equal(adapter.id, 'nodejs-obfuscator');
+  assert.equal(adapter.options.length, 8);
+  assert.deepEqual(adapter.presets.map((p) => p.id), ['max', 'standard', 'light', 'bytecode']);
+  for (const preset of adapter.presets) {
+    for (const opt of adapter.options) {
+      assert.ok(Object.prototype.hasOwnProperty.call(preset.options, opt.key), `${preset.id}: missing option ${opt.key}`);
+    }
+  }
 });
 
 const sample = `function add(a, b) {
@@ -120,6 +132,20 @@ console.log(add(2, 3));
 console.log(greet('世界'));
 `;
 
+const modernSample = `class Counter {
+  constructor(start) { this.value = start; }
+  add(n) { this.value += n; return this; }
+  getValue() { return this.value; }
+}
+async function compute(nums) {
+  const [first, ...rest] = nums;
+  let total = first;
+  for (const n of rest) { total += await Promise.resolve(n); }
+  return new Counter(total).add(1).getValue();
+}
+compute([1, 2, 3, 4]).then((v) => console.log('sum=' + v));
+`;
+
 async function runCode(code) {
   const logs = [];
   const origLog = console.log;
@@ -129,6 +155,7 @@ async function runCode(code) {
   try {
     const p = (0, eval)(code);
     await Promise.resolve(p);
+    await new Promise((r) => setTimeout(r, 20));
   } finally {
     console.log = origLog;
     console.error = origErr;
@@ -148,16 +175,26 @@ for (const preset of adapter.presets) {
   console.log(`  ok  preset "${preset.id}" output runs with identical result (${(res.code.length / 1024).toFixed(1)} KB)`);
 }
 
-check('unsupported feature is reported via warnings or error', () => {
+{
+  const standard = adapter.presets.find((p) => p.id === 'standard');
+  const res = adapter.obfuscate(modernSample, { ...standard.options });
+  assert.ok(!res.code.includes('class Counter'), 'standard: source leaked');
+  const logs = await runCode(res.code);
+  assert.deepEqual(logs, ['sum=11'], 'modern syntax (class / async / await / destructuring / for-of) behaves differently');
+  passed++;
+  console.log(`  ok  modern syntax (async/await, class, destructuring, for-of) runs identically (${(res.code.length / 1024).toFixed(1)} KB)`);
+}
+
+check('adapter reports the effective strength', () => {
+  const byId = Object.fromEntries(adapter.presets.map((p) => [p.id, p.options]));
+  assert.equal(adapter.obfuscate('console.log(1);', { ...byId.standard }).stats.strength, 'standard');
+  assert.equal(adapter.obfuscate('console.log(1);', { ...byId.max }).stats.strength, 'max');
+  assert.equal(adapter.obfuscate('console.log(1);', { ...byId.bytecode }).stats.strength, 'off');
+});
+
+check('unsupported syntax (generator) is rejected with a clear error', () => {
   const genSrc = 'function* gen() { yield 1; } console.log(gen().next().value);';
-  let reported = false;
-  try {
-    const res = adapter.obfuscate(genSrc, { ...adapter.presets[2].options });
-    reported = Boolean(res.stats.warnings && res.stats.warnings.length > 0);
-  } catch (err) {
-    reported = /generator/i.test(String(err && err.message));
-  }
-  assert.ok(reported, 'expected a warning or refusal for generator syntax');
+  assert.throws(() => adapter.obfuscate(genSrc, { ...adapter.presets[1].options }), /generator/i);
 });
 
 check('randomness: two builds differ', () => {

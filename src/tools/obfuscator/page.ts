@@ -1,7 +1,7 @@
 import { t } from '../../shared/i18n';
 import { LANG_CHANGE_EVENT } from '../../shared/theme';
-import { createObscuraAdapter } from './engine/obscura';
-import type { ObfuscatorAdapter, ObfuscatorImpl, ObfuscatorResult } from './engine/types';
+import { createNodejsVmAdapter } from './engine/nodejs-vm';
+import type { EngineOptionValue, ObfuscatorAdapter, ObfuscatorImpl, ObfuscatorResult } from './engine/types';
 
 const RUN_TIMEOUT_MS = 5000;
 
@@ -28,16 +28,15 @@ function mountObfuscatorPage(): void {
   const downloadInfo = $('obfDownloadInfo');
   const presetsEl = $('obfPresets');
   const optionsEl = $('obfOptions');
-  const licenseEl = $('obfLicense');
   const statBytes = $('statBytes');
   const statConstants = $('statConstants');
   const statWarnings = $('statWarnings');
-  const statExcluded = $('statExcluded');
+  const statStrength = $('statStrength');
   const runBox = $('obfRunOutput');
   const runStatusEl = $('obfRunStatus');
   const runResultEl = $<HTMLPreElement>('obfRunResult');
 
-  const impl = (globalThis as unknown as { Obscura?: ObfuscatorImpl }).Obscura;
+  const impl = (globalThis as unknown as { NjsObf?: ObfuscatorImpl }).NjsObf;
   if (!impl || typeof impl.ObfuscateSource !== 'function') {
     sourceEl.value = '';
     warningsBox.classList.add('visible');
@@ -46,10 +45,10 @@ function mountObfuscatorPage(): void {
     return;
   }
 
-  const adapter: ObfuscatorAdapter = createObscuraAdapter(impl);
+  const adapter: ObfuscatorAdapter = createNodejsVmAdapter(impl);
 
   // ---- state -------------------------------------------------------------
-  const state: Record<string, boolean> = {};
+  const state: Record<string, EngineOptionValue> = {};
   for (const def of adapter.options) state[def.key] = def.default;
 
   let activePreset: string | null = null;
@@ -76,7 +75,7 @@ function mountObfuscatorPage(): void {
   // ---- presets & options -------------------------------------------------
   function computeActivePreset(): string | null {
     for (const preset of adapter.presets) {
-      const matches = adapter.options.every((opt) => Boolean(preset.options[opt.key]) === Boolean(state[opt.key]));
+      const matches = adapter.options.every((opt) => preset.options[opt.key] === state[opt.key]);
       if (matches) return preset.id;
     }
     return null;
@@ -91,7 +90,7 @@ function mountObfuscatorPage(): void {
       btn.dataset.preset = preset.id;
       btn.textContent = t(preset.labelKey);
       btn.addEventListener('click', () => {
-        for (const opt of adapter.options) state[opt.key] = Boolean(preset.options[opt.key]);
+        for (const opt of adapter.options) state[opt.key] = preset.options[opt.key];
         activePreset = preset.id;
         renderPresets();
         renderOptions();
@@ -103,7 +102,6 @@ function mountObfuscatorPage(): void {
   function renderOptions(): void {
     optionsEl.innerHTML = '';
     for (const def of adapter.options) {
-      const on = Boolean(state[def.key]);
       const tile = document.createElement('div');
       tile.className = 'option-tile';
 
@@ -117,20 +115,40 @@ function mountObfuscatorPage(): void {
       desc.textContent = t(def.descKey);
       body.append(label, desc);
 
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'toggle' + (on ? ' on' : '');
-      toggle.setAttribute('role', 'switch');
-      toggle.setAttribute('aria-checked', on ? 'true' : 'false');
-      toggle.setAttribute('aria-label', t(def.labelKey));
-      toggle.addEventListener('click', () => {
-        state[def.key] = !state[def.key];
-        activePreset = computeActivePreset();
-        renderPresets();
-        renderOptions();
-      });
+      if (def.type === 'select' && def.choices) {
+        const select = document.createElement('select');
+        select.className = 'option-select';
+        select.setAttribute('aria-label', t(def.labelKey));
+        for (const choice of def.choices) {
+          const option = document.createElement('option');
+          option.value = choice.value;
+          option.textContent = t(choice.labelKey);
+          select.appendChild(option);
+        }
+        select.value = String(state[def.key]);
+        select.addEventListener('change', () => {
+          state[def.key] = select.value;
+          activePreset = computeActivePreset();
+          renderPresets();
+        });
+        tile.append(body, select);
+      } else {
+        const on = Boolean(state[def.key]);
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'toggle' + (on ? ' on' : '');
+        toggle.setAttribute('role', 'switch');
+        toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+        toggle.setAttribute('aria-label', t(def.labelKey));
+        toggle.addEventListener('click', () => {
+          state[def.key] = !state[def.key];
+          activePreset = computeActivePreset();
+          renderPresets();
+          renderOptions();
+        });
+        tile.append(body, toggle);
+      }
 
-      tile.append(body, toggle);
       optionsEl.appendChild(tile);
     }
   }
@@ -170,7 +188,7 @@ function mountObfuscatorPage(): void {
       statBytes.textContent = '-';
       statConstants.textContent = '-';
       statWarnings.textContent = '0';
-      statExcluded.textContent = '-';
+      statStrength.textContent = '-';
       downloadInfo.textContent = '';
       return;
     }
@@ -178,7 +196,7 @@ function mountObfuscatorPage(): void {
     statBytes.textContent = String(stats.bytecodeSize);
     statConstants.textContent = String(stats.constantCount);
     statWarnings.textContent = String(stats.warnings.length);
-    statExcluded.textContent = stats.excludedFunctions.length ? stats.excludedFunctions.join(', ') : t('obf.stats.none');
+    statStrength.textContent = t('obf.strength.' + (stats.strength || 'standard'));
     downloadInfo.textContent = t('obf.download.info', {
       size: (stats.outputSize / 1024).toFixed(1),
       bytes: stats.bytecodeSize,
@@ -347,7 +365,6 @@ function mountObfuscatorPage(): void {
   renderPresets();
   renderOptions();
   outputEl.setAttribute('data-empty', t('obf.output.empty'));
-  licenseEl.textContent = t(adapter.licenseKey);
   setStatus('idle', () => t('obf.status.ready'));
   renderStats();
   switchPanel('editor');
@@ -357,7 +374,6 @@ function mountObfuscatorPage(): void {
     renderOptions();
     renderStats();
     outputEl.setAttribute('data-empty', t('obf.output.empty'));
-    licenseEl.textContent = t(adapter.licenseKey);
     statusDot.className = 'status-dot ' + lastStatus.cls;
     statusText.textContent = lastStatus.build();
     runStatusEl.className = runStatus.cls ? 'run-status ' + runStatus.cls : '';

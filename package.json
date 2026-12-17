@@ -11,12 +11,15 @@
     "preview": "node scripts/build.mjs && wrangler versions upload",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
-    "obscura:cli": "node scripts/obscura-cli.mjs"
+    "test:engine": "node scripts/vendor-uglify.mjs && node engine-nodejs/tests/run.js",
+    "obf:cli": "node scripts/obf-cli.mjs"
   },
   "dependencies": {
     "acorn": "^8.11.0",
     "acorn-walk": "^8.3.5",
-    "astring": "^1.9.0"
+    "astring": "^1.9.0",
+    "estraverse": "^5.3.0",
+    "uglify-js": "^3.19.3"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

@@ -1,16 +1,14 @@
-import { ObfuscateSource } from '../../engine/src/core';
-import { createObscuraAdapter } from '../tools/obfuscator/engine/obscura';
+import { ObfuscateSource } from '../../engine-nodejs/browser';
+import { createNodejsVmAdapter } from '../tools/obfuscator/engine/nodejs-vm';
 import { json, preflight, readJsonBody, MAX_BODY_BYTES, type ApiHandler } from './http';
 
 // Optional programmatic entry point. Heavy work still prefers the browser page;
 // this endpoint is subject to the Workers CPU time limit of your plan.
-const adapter = createObscuraAdapter({ ObfuscateSource });
-
-const BOOLEAN_OPTION_KEYS = adapter.options.map((o) => o.key);
+const adapter = createNodejsVmAdapter({ ObfuscateSource });
 
 /**
  * POST /api/obfuscate
- * Body: { source: string, engine?: "obscura", options?: Record<string, boolean> }
+ * Body: { source: string, engine?: "nodejs-obfuscator", options?: Record<string, boolean | string> }
  * Response: { ok: true, engine, code, stats } | { ok: false, error, message? }
  */
 export const obfuscate: ApiHandler = async (request) => {
@@ -22,7 +20,7 @@ export const obfuscate: ApiHandler = async (request) => {
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 
-  const engine = body.engine === undefined ? 'obscura' : body.engine;
+  const engine = body.engine === undefined ? adapter.id : body.engine;
   if (engine !== adapter.id) {
     return json({ ok: false, error: 'unknown_engine', message: `Available engines: ${adapter.id}` }, 400);
   }
@@ -33,13 +31,18 @@ export const obfuscate: ApiHandler = async (request) => {
     return json({ ok: false, error: 'payload_too_large', message: 'Source exceeds 512 KB' }, 413);
   }
 
-  const options: Record<string, boolean> = {};
+  const options: Record<string, boolean | string> = {};
   for (const def of adapter.options) options[def.key] = def.default;
   const incoming = body.options;
   if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
-    for (const key of BOOLEAN_OPTION_KEYS) {
-      const value = (incoming as Record<string, unknown>)[key];
-      if (typeof value === 'boolean') options[key] = value;
+    const raw = incoming as Record<string, unknown>;
+    for (const def of adapter.options) {
+      const value = raw[def.key];
+      if (def.type === 'select' && def.choices) {
+        if (typeof value === 'string' && def.choices.some((c) => c.value === value)) options[def.key] = value;
+      } else if (typeof value === 'boolean') {
+        options[def.key] = value;
+      }
     }
   }
 

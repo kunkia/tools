@@ -1,0 +1,8 @@
+{
+  "name": "nodejs-obfuscator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bytecode-VM JavaScript obfuscator (scope-chain VM). Bundled into the dev-tools obfuscator page.",
+  "license": "MIT",
+  "type": "commonjs"
+}

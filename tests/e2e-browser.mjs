@@ -106,16 +106,19 @@ assert((await evaluate(`Array.from(document.querySelectorAll('#toolGrid h3')).ma
 await goto('/obfuscator/');
 assert((await evaluate(`document.documentElement.getAttribute('data-theme')`)) === 'dark', 'persistence: dark theme carried to obfuscator page');
 assert((await evaluate(`document.documentElement.getAttribute('data-lang')`)) === 'en', 'persistence: en language carried to obfuscator page');
-assert((await evaluate(`document.querySelectorAll('#obfOptions .option-tile').length`)) === 5, 'obfuscator: 5 option tiles from adapter');
-assert((await evaluate(`document.querySelectorAll('#obfPresets .preset-btn').length`)) === 3, 'obfuscator: 3 presets from adapter');
-assert((await evaluate(`document.querySelector('#obfPresets .active-preset')?.dataset.preset`)) === 'balanced', 'obfuscator: default state highlights "balanced"');
-assert((await evaluate(`typeof Obscura === 'object' && typeof Obscura.ObfuscateSource === 'function'`)) === true, 'obfuscator: Obscura engine bundle loaded');
+assert((await evaluate(`document.querySelectorAll('#obfOptions .option-tile').length`)) === 8, 'obfuscator: 8 option tiles from adapter');
+assert((await evaluate(`document.querySelectorAll('#obfOptions .option-select').length`)) === 1, 'obfuscator: 1 select option (strength) rendered');
+assert((await evaluate(`document.querySelectorAll('#obfPresets .preset-btn').length`)) === 4, 'obfuscator: 4 presets from adapter');
+assert((await evaluate(`document.querySelector('#obfPresets .active-preset')?.dataset.preset`)) === 'standard', 'obfuscator: default state highlights "standard"');
+assert((await evaluate(`typeof NjsObf === 'object' && typeof NjsObf.ObfuscateSource === 'function'`)) === true, 'obfuscator: nodejs_obfuscator engine bundle loaded');
 
 // switch language to zh in-place: dynamic UI must re-render
 await evaluate(`document.querySelector('[data-lang-set="zh"]').click()`);
 await sleep(150);
-assert((await evaluate(`Array.from(document.querySelectorAll('#obfOptions .tile-label')).map(n => n.textContent).join('|')`)) === '标识符混淆|XOR 字节码加密|输出压缩|垃圾表达式|调试模式', 'obfuscator: option labels re-rendered in Chinese');
-assert((await evaluate(`document.querySelector('#obfLicense').textContent`)).includes('Obscura'), 'obfuscator: license note rendered');
+assert((await evaluate(`Array.from(document.querySelectorAll('#obfOptions .tile-label')).map(n => n.textContent).join('|')`)) === '启用防护|防护强度|字符串 XOR 编码|字符串哈希比较|标识符重命名|死代码注入|运行时源码混淆|多态 opcode 变体', 'obfuscator: option labels re-rendered in Chinese');
+assert((await evaluate(`Array.from(document.querySelectorAll('#obfPresets .preset-btn')).map(n => n.textContent).join('|')`)) === '最强|标准|轻量|仅字节码', 'obfuscator: preset labels re-rendered in Chinese');
+assert((await evaluate(`Array.from(document.querySelectorAll('#obfOptions .option-select option')).map(n => n.textContent).join('|')`)) === '轻量|标准|最强', 'obfuscator: select choices re-rendered in Chinese');
+assert((await evaluate(`document.querySelectorAll('.tool-footer > p').length`)) === 0, 'obfuscator: engine / vendor credit lines removed from footer');
 
 // obfuscate
 const sample = "function add(a, b) {\\n  return a + b;\\n}\\nconsole.log(add(2, 3));\\nconsole.log('你好');\\n";
@@ -127,6 +130,7 @@ assert(outLen > 1000, 'obfuscator: output produced (' + outLen + ' chars)');
 assert((await evaluate(`document.getElementById('obfOutputPanel').classList.contains('hidden')`)) === false, 'obfuscator: output panel shown');
 assert((await evaluate(`document.getElementById('obfStatusText').textContent`)) === '完成', 'obfuscator: status done (zh)');
 assert((await evaluate(`document.getElementById('statBytes').textContent`)) !== '-', 'obfuscator: stats filled');
+assert((await evaluate(`document.getElementById('statStrength').textContent`)) === '标准', 'obfuscator: strength stat shows standard (zh)');
 assert((await evaluate(`document.getElementById('obfDownloadBar').classList.contains('hidden')`)) === false, 'obfuscator: download bar visible');
 assert((await evaluate(`document.getElementById('obfOutput').textContent.includes('function add')`)) === false, 'obfuscator: source identifiers are gone from output');
 
@@ -142,19 +146,25 @@ const runStatus1 = await evaluate(`document.getElementById('obfRunStatus').textC
 assert(runStatus1 === '完成', 'obfuscator: run status done (' + JSON.stringify(runStatus1) + ')');
 assert((await evaluate(`document.querySelectorAll('iframe[sandbox]').length`)) === 0, 'obfuscator: sandbox iframe cleaned up after done');
 
-// light preset (xor disabled path) must run correctly too
-await evaluate(`document.querySelector('#obfPresets [data-preset="light"]').click()`);
+// bytecode-only preset (protection master switch off) must run correctly too
+await evaluate(`document.querySelector('#obfPresets [data-preset="bytecode"]').click()`);
 await sleep(100);
-assert((await evaluate(`document.querySelector('#obfPresets .active-preset')?.dataset.preset`)) === 'light', 'obfuscator: light preset selected');
+assert((await evaluate(`document.querySelector('#obfPresets .active-preset')?.dataset.preset`)) === 'bytecode', 'obfuscator: bytecode-only preset selected');
 await evaluate(`document.getElementById('obfBtn').click()`);
 await sleep(400);
+assert((await evaluate(`document.getElementById('statStrength').textContent`)) === '关闭', 'obfuscator: strength stat shows off for bytecode-only');
 await evaluate(`document.getElementById('obfRunBtn').click()`);
 for (let i = 0; i < 40; i++) {
   if ((await evaluate(`document.getElementById('obfRunStatus').textContent`)) === '完成') break;
   await sleep(100);
 }
 const runText2 = await evaluate(`document.getElementById('obfRunResult').textContent`);
-assert(runText2.includes('5') && runText2.includes('你好'), 'obfuscator: light preset run output = ' + JSON.stringify(runText2));
+assert(runText2.includes('5') && runText2.includes('你好'), 'obfuscator: bytecode-only preset run output = ' + JSON.stringify(runText2));
+
+// switching the strength dropdown away from a preset clears the active preset highlight
+await evaluate(`(() => { const s = document.querySelector('#obfOptions .option-select'); s.value = 'max'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await sleep(100);
+assert((await evaluate(`document.querySelector('#obfPresets .active-preset')`)) === null, 'obfuscator: changing strength clears active preset');
 
 // warning for unsupported generator syntax
 await evaluate(`(() => { document.getElementById('obfClear').click(); const el = document.getElementById('obfSource'); el.value = 'function* gen() { yield 1; } console.log(gen().next().value);'; })()`);

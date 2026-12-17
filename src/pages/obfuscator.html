@@ -53,7 +53,7 @@
             <div class="stat"><span data-i18n="obf.stats.bytes">Bytecode</span> <span class="stat-value" id="statBytes">-</span></div>
             <div class="stat"><span data-i18n="obf.stats.constants">Constants</span> <span class="stat-value" id="statConstants">-</span></div>
             <div class="stat"><span data-i18n="obf.stats.warnings">Warnings</span> <span class="stat-value" id="statWarnings">0</span></div>
-            <div class="stat"><span data-i18n="obf.stats.excluded">Excluded functions</span> <span class="stat-value" id="statExcluded">-</span></div>
+            <div class="stat"><span data-i18n="obf.stats.strength">Strength</span> <span class="stat-value" id="statStrength">-</span></div>
           </div>
         </div>
       </section>
@@ -67,17 +67,13 @@
   </main>
 
   <footer class="container tool-footer">
-    <p id="obfLicense"></p>
-    <p class="license-link">
-      <a href="https://github.com/kusoidev/js-vm-obfuscator" target="_blank" rel="noopener noreferrer">Obscura · GitHub</a>
-    </p>
     <details class="limits">
       <summary data-i18n="obf.limits.title">Known limitations</summary>
       <p data-i18n="obf.limits.body"></p>
     </details>
   </footer>
 
-  <script src="/assets/obscura-browser.js"></script>
+  <script src="/assets/njs-obf-browser.js"></script>
   <script type="module" src="/assets/obfuscator.js"></script>
 </body>
 </html>

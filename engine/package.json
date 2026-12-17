@@ -1,6 +1,0 @@
-{
-  "name": "obscura-engine",
-  "private": true,
-  "type": "commonjs",
-  "description": "Vendored copy of Obscura (js-vm-obfuscator) sources. Original license in LICENSE."
-}

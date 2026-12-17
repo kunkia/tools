@@ -7,24 +7,27 @@
 | 工具 | 路径 | 说明 |
 |---|---|---|
 | Base64 编解码 | `/base64/` | 文本 ↔ Base64，UTF-8 安全，支持 URL-safe、padding、每 76 字符换行 |
-| JS 代码混淆 | `/obfuscator/` | 将 JavaScript 编译为 VM 字节码（基于 Obscura 引擎），支持预设/开关、运行沙箱、下载 |
+| JS 代码混淆 | `/obfuscator/` | 将 JavaScript 编译为 VM 字节码（nodejs_obfuscator 作用域链 VM 引擎，MIT 可商用），支持预设/开关、运行沙箱、下载 |
 
 ## 技术栈
 
 - Node.js ≥ 18（开发机使用 nvm 管理的 v24.14.1）
 - 原生 TypeScript + HTML/CSS，无前端框架
-- esbuild 打包（前端 + Obscura 引擎浏览器包）
+- esbuild 打包（前端 + nodejs_obfuscator 引擎浏览器包）
 - Wrangler 4：本地预览与部署（Cloudflare Workers + Static Assets）
 
 ## 目录结构
 
 ```
 tools/
-├─ engine/                     # 合并进来的 Obscura 引擎源码（原 js-vm-obfuscator，已废弃原目录）
-│  ├─ src/                     # 引擎 TS 源码 + runtime 模板（含一处 XOR 关闭路径修复）
-│  ├─ tests/                   # 原引擎自带测试脚本
-│  ├─ LICENSE / README.md      # 原作者的许可与说明
-│  └─ package.json             # 仅用于声明 type=commonjs（dispatch-gen.js 是 CJS）
+├─ engine-nodejs/              # nodejs_obfuscator 引擎（MIT，复制自 D:\dev\work_space_ts\nodejs_obfuscator）
+│  ├─ browser.js               # 浏览器 / Workers 入口（纯字符串变换，无 fs）
+│  ├─ browser.d.ts             # 入口类型声明
+│  ├─ src/                     # 字节码编译器、VM 运行时、产物生成、运行时源码混淆器
+│  ├─ tests/                   # 引擎自带差分测试（91 项）
+│  ├─ vendor/                  # 构建期生成（已 gitignore）：单文件 uglify-js
+│  ├─ LICENSE / README.md      # 许可与引擎说明
+│  └─ package.json             # 声明 type=commonjs，version 供引擎 CLI 读取
 ├─ src/
 │  ├─ shared/
 │  │  ├─ base64.ts             # Base64 核心实现（浏览器 / Workers / Node 通用，无 Buffer）
@@ -39,8 +42,8 @@ tools/
 │  │  └─ obfuscator/
 │  │     ├─ page.ts            # 混淆页逻辑（选项/预设/输出/统计/sandbox 运行）
 │  │     └─ engine/
-│  │        ├─ types.ts        # 引擎无关的统一接口
-│  │        └─ obscura.ts      # Obscura 适配器
+│  │        ├─ types.ts        # 引擎无关的统一接口（开关 + 下拉选项）
+│  │        └─ nodejs-vm.ts    # nodejs_obfuscator 适配器
 │  ├─ entries/                 # 三个页面入口（home / base64 / obfuscator）
 │  ├─ pages/                   # HTML 模板（构建时注入 bootstrap）
 │  ├─ styles/app.css           # 全局样式与深浅色调色板
@@ -52,9 +55,10 @@ tools/
 │  └─ worker.ts                # Worker 入口：/api/* 路由分发，其余交给 ASSETS
 ├─ scripts/
 │  ├─ build.mjs                # 构建：引擎包、CSS、页面 JS、HTML 输出到 dist/
-│  └─ obscura-cli.mjs          # 本地 CLI：npm run obscura:cli -- input.js -o output.js
+│  ├─ vendor-uglify.mjs        # 从 node_modules/uglify-js 生成单文件 CommonJS 包
+│  └─ obf-cli.mjs              # 本地 CLI：npm run obf:cli -- input.js -o output.js
 ├─ tests/
-│  ├─ run.mjs                  # 单测：Base64 向量/边界 + 混淆三档预设运行一致性
+│  ├─ run.mjs                  # 单测：Base64 向量/边界 + 混淆四档预设运行一致性
 │  └─ e2e-browser.mjs          # 可选：无头 Edge/Chrome CDP 冒烟测试
 ├─ wrangler.toml               # Workers 配置（main = src/worker.ts，assets = dist）
 └─ package.json
@@ -70,8 +74,9 @@ npm run dev          # 构建 + wrangler dev（默认 http://localhost:8788）
 npm run deploy       # 构建 + wrangler deploy（本地直接发布）
 npm run preview      # 构建 + wrangler versions upload（生成预览版本，不接管流量）
 npm run typecheck    # tsc --noEmit
-npm test             # 单元测试（12 项）
-npm run obscura:cli -- input.js -o output.js   # 原引擎 CLI
+npm test             # 单元测试（15 项：Base64 + 混淆预设差分）
+npm run test:engine  # 引擎自带差分测试（91 项）
+npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-obfuscate 等，--help 看全部）
 ```
 
 ## 部署到 Cloudflare Workers
@@ -157,12 +162,24 @@ npm run deploy          # 构建 + wrangler deploy
 ```json
 {
   "source": "console.log(1 + 2)",
-  "engine": "obscura",
-  "options": { "mangleIdentifiers": true, "injectJunkExpressions": false, "xorEncryptBytecode": true, "minifyOutput": true, "debugMode": false }
+  "engine": "nodejs-obfuscator",
+  "options": {
+    "obfuscate": true,
+    "strength": "standard",
+    "stringEncryption": true,
+    "hashCompare": true,
+    "identifierRenaming": true,
+    "deadCode": true,
+    "runtimeObfuscation": true,
+    "opcodeVariants": true
+  }
 }
 ```
 
-响应：`{ "ok": true, "engine": "obscura", "code": "...", "stats": { "sourceSize": ..., "bytecodeSize": ..., "constantCount": ..., "outputSize": ..., "excludedFunctions": [], "warnings": [] } }`；失败返回 400 / 500 `{ "ok": false, "error": "...", "message": "..." }`。
+- `engine` 可省略，默认 `nodejs-obfuscator`；传其它值返回 400 `unknown_engine`
+- `options` 可省略：布尔开关只接受 `true` / `false`，`strength` 只接受 `"light"` / `"standard"` / `"max"`，类型不符或未知值会被忽略并沿用默认
+
+响应：`{ "ok": true, "engine": "nodejs-obfuscator", "code": "...", "stats": { "sourceSize": ..., "bytecodeSize": ..., "constantCount": ..., "outputSize": ..., "excludedFunctions": [], "warnings": [], "strength": "standard" } }`；失败返回 400 / 500 `{ "ok": false, "error": "...", "message": "..." }`（例如不支持的语法返回 400 `obfuscation_failed` 并附带编译错误信息）。
 
 ## 新增一个工具
 
@@ -178,12 +195,20 @@ npm run deploy          # 构建 + wrangler deploy
 
 ## 混淆引擎说明
 
-- 当前引擎：**Obscura（Community Edition）**，源码位于 `engine/`，浏览器打包产物为 `dist/assets/obscura-browser.js`（约 223 KB），只由混淆页加载。
-- 页面通过 `src/tools/obfuscator/engine/types.ts` 定义的统一接口调用引擎，不直接依赖具体实现；将来替换为其它引擎（例如 KrakVm）只需新增一个适配器并在页面/接口中切换，UI 选项与预设由适配器声明，自动渲染。
-- **本工程对引擎做了一处修复**（`engine/src/runtime/Builder.ts`）：原版在关闭「XOR 字节码加密」时，构建端不再加密字节码，但运行时仍用派生密钥解密，导致产物无法执行；现已在该分支跳过运行时解密。原 `D:\dev\work_space_ts\js-vm-obfuscator` 目录未做任何改动。
-- 已知限制：不支持生成器（`function*`）、标签模板、运行时 `eval` / `new Function`、`import` / `export`、`extends Error/Array`、超过 1000 层递归；带 `// @no-vm` 注释的函数以普通 JavaScript 运行。
+- 当前引擎：**nodejs_obfuscator**（作用域链字节码 VM，MIT 许可，个人与商业使用均免费），源码位于 `engine-nodejs/`，浏览器打包产物为 `dist/assets/njs-obf-browser.js`（约 591 KB，内含 acorn / estraverse / astring / UglifyJS），只由混淆页加载。
+- 来源：复制自 `D:\dev\work_space_ts\nodejs_obfuscator`（原目录保持不动），副本上只有三处调整：
+  1. `src/obfuscator/obfuscate.js` 改为引用 `vendor/uglifyjs.bundle.cjs`：上游 uglify-js 的 Node 入口用 `fs + new Function` 动态拼接 lib 文件，浏览器 / Workers 无法运行；`scripts/vendor-uglify.mjs` 在构建期按官方同样顺序把 lib 静态拼成单文件 CommonJS 包（已 gitignore，`npm run build` / `test:engine` / `obf:cli` 自动生成）。
+  2. 新增 `browser.js` 纯字符串入口（不碰 fs，Node 的 `build()` 仍在 `src/index.js`），两者共用 `src/options.js` 的选项归一化。
+  3. `src/vm/generator.js` 包装混淆后的运行时改用 `runtimeFactory.name` 而非硬编码 `__runtimeFactory`：esbuild 压缩引擎包后函数名会变，硬编码会让产物运行时抛 `__runtimeFactory is not defined`。
+- 页面通过 `src/tools/obfuscator/engine/types.ts` 的统一接口调用引擎，适配器为 `engine/nodejs-vm.ts`：选项与预设由适配器声明、页面自动渲染（`type: 'boolean'` 渲染为开关，`type: 'select'` 渲染为下拉），中英文文案走 `i18n.ts`。
+- 选项：`obfuscate`（总开关，关闭后仅编译为字节码 VM）、`strength`（`light` / `standard` / `max`，对应 opcode 变体数 2 / 2–5 / 5–8，死代码预算 2 / 8 / 20）、`stringEncryption`、`hashCompare`、`identifierRenaming`、`deadCode`、`runtimeObfuscation`、`opcodeVariants`。
+- 预设四档：最强（max + 全开）、标准（standard + 全开，默认）、轻量（light，关哈希比较与死代码）、仅字节码（`obfuscate: false`）。
+- 语法覆盖：变量/运算/控制流/函数/闭包/对象数组/解构/展开/默认参数/模板串/class/try-catch-finally/async-await；Node 环境 `require` / `module` / `__dirname` / `process` 可用。
+- 已知限制（不支持时编译期明确报错，不会静默算错）：生成器 `function*`、标签模板、`with`、运行时 `eval` / `new Function`、`import` / `export`、`for await`、带标签的 `break` / `continue`、对象字面量 getter / setter、类字段 / 私有成员；过深递归受 JS 调用栈限制。
+- 产物不含 `eval` / `new Function` / `atob`。
 
 ## 许可
 
 - 本工程代码可自由使用。
-- `engine/` 内的 Obscura 源码采用双许可：个人 / 非商用免费；**商用需向原作者购买授权**。详见 `engine/README.md` 与 `engine/LICENSE`。
+- `engine-nodejs/` 为 MIT 许可（含 KrakVm 署名），可自由商用与闭源修改。详见 `engine-nodejs/LICENSE` 与 `engine-nodejs/README.md`。
+- 引擎依赖的第三方库均为宽松许可：acorn（MIT）、estraverse（BSD-2-Clause）、astring（MIT）、UglifyJS（BSD-2-Clause）。
