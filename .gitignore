@@ -7,3 +7,6 @@ dist/
 .DS_Store
 # Generated from node_modules/uglify-js by scripts/vendor-uglify.mjs
 engine-nodejs/vendor/
+
+# Local-only deployment notes
+CLOUDFLARE_DEPLOY.md

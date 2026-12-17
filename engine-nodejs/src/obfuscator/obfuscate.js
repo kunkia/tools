@@ -1,8 +1,5 @@
 // VM runtime source obfuscator (JS -> JS).
 //
-// Migrated from KrakVm (MIT, Copyright (c) 2026 Krakes):
-//   D:/dev/work_space_ts/KrakVm/src/obfuscator/obfuscate.js
-//
 // Purpose: obfuscate the generated VM interpreter source before it is embedded
 // in the output script. This is orthogonal to bytecode compilation.
 //

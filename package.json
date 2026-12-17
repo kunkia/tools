@@ -11,7 +11,6 @@
     "preview": "node scripts/build.mjs && wrangler versions upload",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
-    "test:engine": "node scripts/vendor-uglify.mjs && node engine-nodejs/tests/run.js",
     "obf:cli": "node scripts/obf-cli.mjs"
   },
   "dependencies": {

@@ -7,8 +7,8 @@
 // (that is exactly what tools/node.js does), so we concatenate them the same
 // way into a plain CommonJS module — identical API, no fs, no new Function.
 //
-// The generated file is git-ignored; scripts/build.mjs, scripts/obf-cli.mjs
-// and `npm run test:engine` regenerate it on demand.
+// The generated file is git-ignored; scripts/build.mjs and scripts/obf-cli.mjs
+// regenerate it on demand.
 
 import fs from 'node:fs';
 import path from 'node:path';
