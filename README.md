@@ -1,6 +1,6 @@
 # 开发工具箱（Dev Tools）
 
-一组运行在浏览器本地的开发者小工具：静态资源 + 一个轻量 API 层，可本地运行，也可作为静态站点部署到任意托管平台。
+一组运行在浏览器本地的开发者小工具：静态资源 + 一个可选的轻量 API 层，可本地运行，也可作为静态站点部署到任意托管平台。
 
 当前包含：
 
@@ -97,7 +97,9 @@ npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-
 
 ## API
 
-所有接口返回 JSON，跨域开放（`Access-Control-Allow-Origin: *`），请求体上限 512 KB。
+`/api/*` 是**可选的编程接口**，供脚本、curl 等外部调用。**本站页面完全不调用这些接口**：Base64 编解码、JS 混淆、混淆产物沙箱运行都在浏览器本地完成，打开和使用页面不会产生任何 `/api` 请求，只加载静态资源。接口运行在服务端 Worker 运行时，受其 CPU 时间限制，大文件或大批量处理请直接在页面上操作。
+
+所有接口返回 JSON，跨域开放（`Access-Control-Allow-Origin: *`），请求体上限 512 KB（超出返回 413 `payload_too_large`），请求方法不符返回 405 `method_not_allowed`。
 
 ### GET /api/health
 
@@ -117,7 +119,7 @@ npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-
 - `encode` 可用 `urlSafe`（默认 false）、`padding`（默认 true）、`wrap`（每行字符数，0 表示不换行）
 - `decode` 自动忽略空白，允许省略末尾 `=`，输出必须是合法 UTF-8
 
-响应：`{ "ok": true, "result": "..." }`；出错时返回 400：`{ "ok": false, "error": "char", "detail": "*" }`（error 取值：`empty` / `char` / `length` / `utf8` / `invalid_action` / `invalid_input` / `invalid_json` / `payload_too_large`）。
+响应：`{ "ok": true, "result": "..." }`；出错时返回 `{ "ok": false, "error": "..." }`：`empty` / `char`（附带 `detail`）/ `length` / `utf8` / `invalid_action` / `invalid_input` / `invalid_json` / `invalid_body` 为 400，`payload_too_large` 为 413，其它意外异常为 500 `internal_error`。
 
 ### POST /api/obfuscate
 
@@ -143,7 +145,7 @@ npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-
 - `engine` 可省略，默认 `nodejs-obfuscator`；传其它值返回 400 `unknown_engine`
 - `options` 可省略：布尔开关只接受 `true` / `false`，`strength` 只接受 `"light"` / `"standard"` / `"max"`，类型不符或未知值会被忽略并沿用默认
 
-响应：`{ "ok": true, "engine": "nodejs-obfuscator", "code": "...", "stats": { "sourceSize": ..., "bytecodeSize": ..., "constantCount": ..., "outputSize": ..., "excludedFunctions": [], "warnings": [], "strength": "standard" } }`；失败返回 400 / 500 `{ "ok": false, "error": "...", "message": "..." }`（例如不支持的语法返回 400 `obfuscation_failed` 并附带编译错误信息）。
+响应：`{ "ok": true, "engine": "nodejs-obfuscator", "code": "...", "stats": { "sourceSize": ..., "bytecodeSize": ..., "constantCount": ..., "outputSize": ..., "excludedFunctions": [], "warnings": [], "strength": "standard" } }`；失败返回 `{ "ok": false, "error": "...", "message": "..." }`：`invalid_source` / `invalid_json` / `invalid_body` / `unknown_engine` / `obfuscation_failed`（不支持的语法，附带编译错误信息）为 400，`payload_too_large` 为 413。
 
 ## 新增一个工具
 
