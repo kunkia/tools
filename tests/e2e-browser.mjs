@@ -79,8 +79,8 @@ async function goto(path) {
 
 // ---- Home -----------------------------------------------------------------
 await goto('/');
-assert((await evaluate(`document.querySelectorAll('#toolGrid .tool-card').length`)) === 2, 'home: 2 tool cards rendered from registry');
-assert((await evaluate(`document.querySelectorAll('.site-nav .nav-link').length`)) === 2, 'home: nav links rendered from registry');
+assert((await evaluate(`document.querySelectorAll('#toolGrid .tool-card').length`)) === 3, 'home: 3 tool cards rendered from registry');
+assert((await evaluate(`document.querySelectorAll('.site-nav .nav-link').length`)) === 2, 'home: nav links only list built-in tools');
 // normalize to zh for deterministic checks
 await evaluate(`document.querySelector('[data-lang-set="zh"]').click()`);
 await sleep(150);
@@ -100,7 +100,8 @@ await evaluate(`document.querySelector('[data-lang-set="en"]').click()`);
 await sleep(150);
 assert((await evaluate(`document.documentElement.getAttribute('data-lang')`)) === 'en', 'lang: en applied');
 assert((await evaluate(`document.title`)) === 'Dev Tools', 'lang: title updated');
-assert((await evaluate(`Array.from(document.querySelectorAll('#toolGrid h3')).map(n => n.textContent).join('|')`)) === 'Base64 Encoder / Decoder|JS Code Obfuscator', 'lang: home cards re-rendered in English');
+assert((await evaluate(`Array.from(document.querySelectorAll('#toolGrid h3')).map(n => n.textContent).join('|')`)) === 'Base64 Encoder / Decoder|JS Code Obfuscator|LAN File Transfer', 'lang: home cards re-rendered in English');
+assert((await evaluate(`(() => { const a = document.querySelectorAll('#toolGrid .tool-card')[2]; return a.href + '|' + a.target + '|' + a.rel; })()`)) === 'https://lanshare.luckyheath.com/|_blank|noopener noreferrer', 'home: external tool opens in new tab');
 
 // ---- global persistence across pages --------------------------------------
 await goto('/obfuscator/');

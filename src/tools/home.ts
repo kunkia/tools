@@ -10,9 +10,14 @@ export function mountHomePage(): void {
   function render(): void {
     grid.innerHTML = '';
     for (const tool of TOOLS) {
+      const external = Boolean(tool.url);
       const card = document.createElement('a');
       card.className = 'tool-card';
-      card.href = tool.path;
+      card.href = external ? (tool.url as string) : (tool.path as string);
+      if (external) {
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+      }
 
       const icon = document.createElement('div');
       icon.className = 'tool-icon';
@@ -26,7 +31,7 @@ export function mountHomePage(): void {
 
       const open = document.createElement('span');
       open.className = 'tool-open';
-      open.textContent = t('home.open') + ' →';
+      open.textContent = t('home.open') + (external ? ' ↗' : ' →');
 
       card.append(icon, title, desc, open);
       grid.appendChild(card);

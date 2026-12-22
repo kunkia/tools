@@ -18,9 +18,9 @@ export function renderHeader(activeId?: string): void {
   const mount = document.getElementById('site-header');
   if (!mount) return;
 
-  const navLinks = TOOLS.map((tool) => {
+  const navLinks = TOOLS.filter((tool) => tool.path).map((tool) => {
     const active = tool.id === activeId ? ' active' : '';
-    return `<a class="nav-link${active}" href="${escapeHtml(tool.path)}" data-i18n="${escapeHtml(tool.nameKey)}">${escapeHtml(t(tool.nameKey))}</a>`;
+    return `<a class="nav-link${active}" href="${escapeHtml(tool.path as string)}" data-i18n="${escapeHtml(tool.nameKey)}">${escapeHtml(t(tool.nameKey))}</a>`;
   }).join('');
 
   mount.className = 'site-header';

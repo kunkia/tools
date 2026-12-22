@@ -23,6 +23,8 @@ const en: Dict = {
   'tool.base64.desc': 'Convert text to and from Base64. UTF-8 safe, with URL-safe, padding and line-wrap options.',
   'tool.obfuscator.name': 'JS Code Obfuscator',
   'tool.obfuscator.desc': 'Compile JavaScript into VM bytecode to protect your source logic. Supports async/await, classes, destructuring and more.',
+  'tool.lanshare.name': 'LAN File Transfer',
+  'tool.lanshare.desc': 'Send files directly between devices on the same local network — no sign-in, and file data never goes through a server relay.',
 
   'b64.input': 'Input',
   'b64.output': 'Output',
@@ -129,6 +131,8 @@ const zh: Dict = {
   'tool.base64.desc': '文本与 Base64 互转，支持 UTF-8 中文，可选 URL-safe、padding 与自动换行。',
   'tool.obfuscator.name': 'JS 代码混淆',
   'tool.obfuscator.desc': '将 JavaScript 编译为虚拟机字节码，保护源码逻辑。支持 async/await、class、解构等现代语法。',
+  'tool.lanshare.name': '局域网文件互传',
+  'tool.lanshare.desc': '在同一局域网内的设备间直接互传文件，无需登录，文件数据不经过服务器中转。',
 
   'b64.input': '输入',
   'b64.output': '输出',
