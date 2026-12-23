@@ -254,6 +254,80 @@ await evaluate(`(async () => {
 await sleep(600);
 assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: downscaled image still decodes via file picker');
 
+// pick button is a native <label for> and the file input stays clickable (not display:none)
+assert((await evaluate(`document.getElementById('qrPick').getAttribute('for') + '|' + document.getElementById('qrPick').tagName`)) === 'qrFile|LABEL', 'qrcode: pick button is a native label bound to the file input');
+assert((await evaluate(`getComputedStyle(document.getElementById('qrFile')).display !== 'none'`)) === true, 'qrcode: file input is not display:none');
+
+// drop anywhere on the decode tab (here: on the result textarea, outside the dashed box)
+await evaluate(`document.getElementById('qrClearDecode').click()`);
+await evaluate(`(async () => {
+  const canvas = document.getElementById('qrCanvas');
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  const dt = new DataTransfer();
+  dt.items.add(new File([blob], 'drop-anywhere.png', { type: 'image/png' }));
+  const ev = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+  document.getElementById('qrResult').dispatchEvent(ev);
+  window.__dropPrevented = ev.defaultPrevented;
+})()`, true);
+await sleep(700);
+assert((await evaluate(`window.__dropPrevented`)) === true, 'qrcode: drop on decode tab is intercepted');
+assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: dropping outside the dashed box still decodes');
+
+// dropping something that is not an image gives a clear message
+await evaluate(`(() => {
+  const dt = new DataTransfer();
+  dt.items.add(new File(['hello'], 'note.txt', { type: 'text/plain' }));
+  document.getElementById('qrDrop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+})()`);
+await sleep(300);
+assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)).includes('不是图片文件'), 'qrcode: dropping a non-image shows a clear error');
+
+// paste button: reads the clipboard image through navigator.clipboard.read()
+await evaluate(`document.getElementById('qrClearDecode').click()`);
+await evaluate(`(async () => {
+  const canvas = document.getElementById('qrCanvas');
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  window.__origRead = navigator.clipboard.read;
+  Object.defineProperty(navigator.clipboard, 'read', {
+    configurable: true,
+    value: async () => [{ types: ['image/png'], getType: async () => blob }],
+  });
+  document.getElementById('qrPaste').click();
+})()`, true);
+await sleep(700);
+assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: paste button decodes clipboard image');
+assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)).includes('识别成功'), 'qrcode: paste button reports success');
+
+// clipboard without an image gives a clear message
+await evaluate(`(async () => {
+  Object.defineProperty(navigator.clipboard, 'read', {
+    configurable: true,
+    value: async () => [{ types: ['text/plain'], getType: async () => new Blob(['x'], { type: 'text/plain' }) }],
+  });
+  document.getElementById('qrPaste').click();
+})()`, true);
+await sleep(300);
+assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)) === '剪贴板里没有图片', 'qrcode: paste button reports missing clipboard image');
+
+// Ctrl+V paste event path (body focused), with tab auto-switch from the encode tab
+await evaluate(`document.getElementById('qrTabEncode').click()`);
+await evaluate(`(async () => {
+  const canvas = document.getElementById('qrCanvas');
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  const file = new File([blob], 'clip.png', { type: 'image/png' });
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  const ev = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(ev, 'clipboardData', { value: dt });
+  document.body.dispatchEvent(ev);
+  window.__pastePrevented = ev.defaultPrevented;
+})()`, true);
+await sleep(700);
+assert((await evaluate(`document.getElementById('qrDecodePane').classList.contains('hidden')`)) === false, 'qrcode: pasting an image from encode tab switches to decode tab');
+assert((await evaluate(`window.__pastePrevented`)) === true, 'qrcode: Ctrl+V paste event is handled (default prevented)');
+assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: Ctrl+V paste event decodes clipboard image');
+await evaluate(`Object.defineProperty(navigator.clipboard, 'read', { configurable: true, value: window.__origRead })`);
+
 // camera lifecycle: click to start with fake media device, click again to stop
 await evaluate(`document.getElementById('qrCameraBtn').click()`);
 for (let i = 0; i < 40; i++) {
@@ -262,6 +336,10 @@ for (let i = 0; i < 40; i++) {
 }
 assert((await evaluate(`document.getElementById('qrCameraBox').classList.contains('hidden')`)) === false, 'qrcode: camera preview shown after clicking start');
 assert((await evaluate(`document.getElementById('qrCameraBtn').textContent`)) === '关闭摄像头', 'qrcode: button switches to stop label');
+for (let i = 0; i < 30; i++) {
+  if ((await evaluate(`document.getElementById('qrDecStatusText').textContent`)) === '正在扫码…') break;
+  await sleep(100);
+}
 assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)) === '正在扫码…', 'qrcode: status shows scanning');
 assert((await evaluate(`document.getElementById('qrDrop').classList.contains('hidden')`)) === true, 'qrcode: drop zone hidden while camera active');
 await evaluate(`document.getElementById('qrCameraBtn').click()`);

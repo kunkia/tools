@@ -705,6 +705,24 @@ details.limits p { margin-top: 6px; }
 
 .qr-placeholder { font-size: 13px; color: var(--text-muted); }
 
+/* Keep the file input in the accessibility tree and clickable by its <label>; display:none blocks some browsers. */
+.qr-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+label.btn { cursor: pointer; user-select: none; }
+label.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .qr-canvas {
   display: block;
   max-width: 100%;
@@ -747,8 +765,8 @@ details.limits p { margin-top: 6px; }
 }
 .qr-drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.qr-drop-title { font-size: 14px; font-weight: 600; color: var(--text); }
-.qr-drop-hint { max-width: 300px; font-size: 12px; line-height: 1.55; color: var(--text-muted); }
+.qr-drop-title { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+.qr-drop-hint { display: block; max-width: 300px; font-size: 12px; line-height: 1.55; color: var(--text-muted); }
 
 .qr-camera {
   position: relative;

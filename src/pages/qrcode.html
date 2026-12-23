@@ -81,23 +81,24 @@
           <span data-i18n="qr.imageInput"></span>
         </div>
         <div class="qr-source-body">
-          <div class="qr-drop" id="qrDrop" tabindex="0" role="button" aria-describedby="qrDropHint">
+          <label class="qr-drop" id="qrDrop" for="qrFile" tabindex="0" role="button" aria-describedby="qrDropHint">
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M20 17v.01M17 20v.01"/></svg>
-            <p class="qr-drop-title" data-i18n="qr.dropTitle"></p>
-            <p class="qr-drop-hint" id="qrDropHint" data-i18n="qr.dropHint"></p>
-          </div>
+            <span class="qr-drop-title" data-i18n="qr.dropTitle"></span>
+            <span class="qr-drop-hint" id="qrDropHint" data-i18n="qr.dropHint"></span>
+          </label>
           <div class="qr-camera hidden" id="qrCameraBox">
             <video id="qrVideo" playsinline muted></video>
             <span class="qr-camera-hint" data-i18n="qr.cameraHint"></span>
           </div>
         </div>
         <div class="action-bar">
-          <button type="button" class="btn btn-primary" id="qrPick" data-i18n="qr.pickImage"></button>
+          <label class="btn btn-primary" id="qrPick" for="qrFile" role="button" tabindex="0" data-i18n="qr.pickImage"></label>
+          <button type="button" class="btn btn-secondary" id="qrPaste" data-i18n="qr.pasteImage"></button>
           <button type="button" class="btn btn-secondary" id="qrCameraBtn"></button>
           <button type="button" class="btn btn-secondary" id="qrClearDecode" data-i18n="qr.clear"></button>
           <span class="status"><span class="status-dot idle" id="qrDecStatusDot"></span><span id="qrDecStatusText"></span></span>
         </div>
-        <input type="file" id="qrFile" accept="image/*" hidden>
+        <input type="file" id="qrFile" class="qr-file-input" accept="image/*" tabindex="-1">
       </div>
       <div class="panel">
         <div class="panel-head">

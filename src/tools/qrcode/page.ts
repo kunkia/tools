@@ -253,6 +253,7 @@ export function mountQrcodePage(): void {
   }
 
   function decodeFile(file: File): void {
+    if (cameraActive || cameraPending) stopCamera(true);
     if (file.type && !file.type.startsWith('image/')) {
       setDecStatus('error', () => t('qr.errImageType'));
       return;
@@ -279,31 +280,122 @@ export function mountQrcodePage(): void {
     img.src = url;
   }
 
-  // Image sources: click / keyboard, drag & drop, file picker, clipboard paste.
-  drop.addEventListener('click', () => fileInput.click());
+  // Image sources: click / keyboard, drag & drop (whole page while on the decode tab), file picker, clipboard paste.
+  // Both the pick button and the drop zone are <label for="qrFile"> so the browser opens its own file dialog;
+  // Enter/Space keep keyboard access without relying on programmatic input.click().
   drop.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       fileInput.click();
     }
   });
-  for (const name of ['dragenter', 'dragover']) {
-    drop.addEventListener(name, (e) => {
-      const ev = e as DragEvent;
-      ev.preventDefault();
-      if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
-      drop.classList.add('dragover');
-    });
+
+  function decodeDataUrl(dataUrl: string): void {
+    fetch(dataUrl)
+      .then((res) => res.blob())
+      .then((blob) => {
+        decodeFile(new File([blob], 'dropped.png', { type: blob.type || 'image/png' }));
+      })
+      .catch(() => setDecStatus('error', () => t('qr.errDropNotImage')));
   }
-  drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
-  drop.addEventListener('drop', (e) => {
+
+  function handleDrop(e: DragEvent): void {
     e.preventDefault();
     drop.classList.remove('dragover');
-    const file = e.dataTransfer?.files?.[0];
-    if (file) decodeFile(file);
+    const data = e.dataTransfer;
+    const file = extractImageFile(data);
+    if (file) {
+      decodeFile(file);
+      return;
+    }
+    // Images dragged out of a web page often arrive as HTML with a data: URL rather than as a file.
+    const html = data?.getData('text/html') ?? '';
+    const match = /<img[^>]+src=["'](data:image\/[^"']+)["']/i.exec(html);
+    if (match) {
+      decodeDataUrl(match[1]);
+      return;
+    }
+    setDecStatus('error', () => t('qr.errDropNotImage'));
+  }
+
+  const isDecodeVisible = (): boolean => !decodePane.classList.contains('hidden');
+
+  document.addEventListener('dragenter', (e) => {
+    if (!isDecodeVisible()) return;
+    e.preventDefault();
+    drop.classList.add('dragover');
+  });
+  document.addEventListener('dragover', (e) => {
+    if (!isDecodeVisible()) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    drop.classList.add('dragover');
+  });
+  document.addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget) drop.classList.remove('dragover');
+  });
+  document.addEventListener('drop', (e) => {
+    if (!isDecodeVisible()) return;
+    handleDrop(e);
   });
 
-  $('qrPick').addEventListener('click', () => fileInput.click());
+  function extractImageFile(data: DataTransfer | null): File | null {
+    if (!data) return null;
+    if (data.items) {
+      for (const item of Array.from(data.items)) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) return file;
+        }
+      }
+    }
+    if (data.files) {
+      for (const file of Array.from(data.files)) {
+        if (file.type.startsWith('image/')) return file;
+      }
+    }
+    return null;
+  }
+
+  async function pasteFromClipboard(): Promise<void> {
+    const clip = navigator.clipboard;
+    if (!clip || typeof clip.read !== 'function') {
+      setDecStatus('error', () => t('qr.errClipboardUnsupported'));
+      return;
+    }
+    setDecStatus('working', () => t('qr.status.decoding'));
+    try {
+      const items = await clip.read();
+      for (const item of items) {
+        const type = item.types.find((tp) => tp.startsWith('image/'));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        decodeFile(new File([blob], 'clipboard.png', { type: blob.type || type }));
+        return;
+      }
+      setDecStatus('error', () => t('qr.errClipboardNoImage'));
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name ?? '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        setDecStatus('error', () => t('qr.errClipboardDenied'));
+      } else {
+        const msg = errorMessage(err);
+        setDecStatus('error', () => t('qr.errClipboard', { msg }));
+      }
+    }
+  }
+
+  // The pick button is a <label for="qrFile"> so the browser opens its own file dialog; Enter/Space keep keyboard access.
+  $('qrPick').addEventListener('keydown', (e) => {
+    const ke = e as KeyboardEvent;
+    if (ke.key === 'Enter' || ke.key === ' ') {
+      ke.preventDefault();
+      fileInput.click();
+    }
+  });
+  $('qrPaste').addEventListener('click', () => {
+    void pasteFromClipboard();
+  });
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (file) decodeFile(file);
@@ -311,23 +403,15 @@ export function mountQrcodePage(): void {
   });
 
   document.addEventListener('paste', (e) => {
-    if (decodePane.classList.contains('hidden')) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       if (!(target as HTMLInputElement | HTMLTextAreaElement).readOnly) return;
     }
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of Array.from(items)) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          e.preventDefault();
-          decodeFile(file);
-          return;
-        }
-      }
-    }
+    const file = extractImageFile(e.clipboardData);
+    if (!file) return;
+    e.preventDefault();
+    if (decodePane.classList.contains('hidden')) selectTab('decode');
+    decodeFile(file);
   });
 
   $('qrClearDecode').addEventListener('click', () => {
@@ -440,13 +524,13 @@ export function mountQrcodePage(): void {
     cameraActive = true;
     video.srcObject = stream;
     updateCameraUi();
+    setDecStatus('working', () => t('qr.status.cameraScanning'));
     try {
       await video.play();
     } catch {
       /* ignore */
     }
     if (token !== cameraToken) return;
-    setDecStatus('working', () => t('qr.status.cameraScanning'));
     lastScanAt = 0;
     rafId = requestAnimationFrame(scanLoop);
   }
@@ -499,6 +583,8 @@ export function mountQrcodePage(): void {
     encodePane.classList.toggle('hidden', !encode);
     decodePane.classList.toggle('hidden', encode);
     if (encode && (cameraActive || cameraPending)) stopCamera(true);
+    // Put keyboard focus on the drop zone so Ctrl+V lands on the page without an extra click.
+    if (!encode) drop.focus({ preventScroll: true });
   }
 
   encodeTab.addEventListener('click', () => selectTab('encode'));
