@@ -226,6 +226,10 @@ await evaluate(`(async () => {
 await sleep(600);
 assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: drop PNG decodes back to original text');
 assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)).includes('识别成功'), 'qrcode: decode status ok (zh)');
+assert((await evaluate(`document.getElementById('qrSourcePreview').classList.contains('hidden')`)) === false, 'qrcode: loaded image is previewed');
+assert((await evaluate(`document.getElementById('qrPreviewImage').naturalWidth`)) > 0, 'qrcode: preview image has pixels');
+assert((await evaluate(`document.getElementById('qrSourceCaption').textContent`)).includes('已载入图片'), 'qrcode: preview caption shows image info');
+assert((await evaluate(`document.getElementById('qrDrop').classList.contains('hidden')`)) === true, 'qrcode: drop zone hidden once image is loaded');
 
 // decode tab: no QR in a blank image reports a clear error
 await evaluate(`(async () => {
@@ -260,6 +264,9 @@ assert((await evaluate(`getComputedStyle(document.getElementById('qrFile')).disp
 
 // drop anywhere on the decode tab (here: on the result textarea, outside the dashed box)
 await evaluate(`document.getElementById('qrClearDecode').click()`);
+await sleep(100);
+assert((await evaluate(`document.getElementById('qrSourcePreview').classList.contains('hidden')`)) === true, 'qrcode: clear hides image preview');
+assert((await evaluate(`document.getElementById('qrDrop').classList.contains('hidden')`)) === false, 'qrcode: clear restores drop zone');
 await evaluate(`(async () => {
   const canvas = document.getElementById('qrCanvas');
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
@@ -297,6 +304,8 @@ await evaluate(`(async () => {
 await sleep(700);
 assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: paste button decodes clipboard image');
 assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)).includes('识别成功'), 'qrcode: paste button reports success');
+assert((await evaluate(`document.getElementById('qrSourcePreview').classList.contains('hidden')`)) === false, 'qrcode: pasted image is previewed');
+assert((await evaluate(`document.getElementById('qrDrop').classList.contains('hidden')`)) === true, 'qrcode: drop zone hidden after paste');
 
 // clipboard without an image gives a clear message
 await evaluate(`(async () => {
@@ -326,7 +335,10 @@ await sleep(700);
 assert((await evaluate(`document.getElementById('qrDecodePane').classList.contains('hidden')`)) === false, 'qrcode: pasting an image from encode tab switches to decode tab');
 assert((await evaluate(`window.__pastePrevented`)) === true, 'qrcode: Ctrl+V paste event is handled (default prevented)');
 assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: Ctrl+V paste event decodes clipboard image');
+assert((await evaluate(`document.getElementById('qrSourcePreview').classList.contains('hidden')`)) === false, 'qrcode: Ctrl+V pasted image is previewed');
 await evaluate(`Object.defineProperty(navigator.clipboard, 'read', { configurable: true, value: window.__origRead })`);
+await evaluate(`document.getElementById('qrClearDecode').click()`);
+await sleep(100);
 
 // camera lifecycle: click to start with fake media device, click again to stop
 await evaluate(`document.getElementById('qrCameraBtn').click()`);

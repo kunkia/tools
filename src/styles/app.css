@@ -737,18 +737,52 @@ label.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   display: flex;
   flex-direction: column;
   padding: 14px;
-  min-height: 380px;
+  gap: 10px;
+}
+
+.qr-source-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 170px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--code-bg);
+}
+
+.qr-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.qr-source-caption {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.qr-source-body.dragover .qr-preview-image {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
 }
 
 .qr-drop {
-  flex: 1;
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 340px;
-  padding: 20px;
+  min-height: 170px;
+  padding: 16px;
   text-align: center;
   border: 1.5px dashed var(--border-light);
   border-radius: var(--radius);
@@ -814,7 +848,9 @@ label.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px;
   .qr-text-input { min-height: 180px; height: 180px; }
   .qr-preview-body { min-height: 260px; padding: 18px; }
   .qr-source-body { min-height: 0; padding: 12px; }
-  .qr-drop, .qr-camera, .qr-camera video { min-height: 240px; }
+  .qr-drop { min-height: 140px; }
+  .qr-camera, .qr-camera video { min-height: 240px; }
+  .qr-preview-image { max-height: 280px; }
   .qr-grid .status { margin-left: 0; width: 100%; }
   .header-inner { gap: 8px; }
   .brand-name { display: none; }

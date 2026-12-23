@@ -80,7 +80,11 @@
         <div class="panel-head">
           <span data-i18n="qr.imageInput"></span>
         </div>
-        <div class="qr-source-body">
+        <div class="qr-source-body" id="qrSourceBody">
+          <div class="qr-source-preview hidden" id="qrSourcePreview">
+            <img id="qrPreviewImage" class="qr-preview-image" alt="">
+            <span class="qr-source-caption" id="qrSourceCaption"></span>
+          </div>
           <label class="qr-drop" id="qrDrop" for="qrFile" tabindex="0" role="button" aria-describedby="qrDropHint">
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M20 17v.01M17 20v.01"/></svg>
             <span class="qr-drop-title" data-i18n="qr.dropTitle"></span>

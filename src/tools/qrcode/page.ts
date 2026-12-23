@@ -187,12 +187,18 @@ export function mountQrcodePage(): void {
   const decDot = $('qrDecStatusDot');
   const decText = $('qrDecStatusText');
   const drop = $('qrDrop');
+  const sourceBody = $('qrSourceBody');
+  const sourcePreview = $('qrSourcePreview');
+  const previewImage = $<HTMLImageElement>('qrPreviewImage');
+  const sourceCaption = $('qrSourceCaption');
   const cameraBox = $('qrCameraBox');
   const video = $<HTMLVideoElement>('qrVideo');
   const cameraBtn = $<HTMLButtonElement>('qrCameraBtn');
   const fileInput = $<HTMLInputElement>('qrFile');
 
   let decStatus: StatusState = { cls: 'idle', build: () => t('qr.status.ready') };
+  let previewUrl: string | null = null;
+  let previewDims: { w: number; h: number } | null = null;
 
   function renderDecStatus(): void {
     decDot.className = 'status-dot ' + decStatus.cls;
@@ -213,6 +219,41 @@ export function mountQrcodePage(): void {
     result.value = text;
     resultCount.textContent = String(text.length);
     setDecStatus('ok', () => t('qr.doneDecode', { n: text.length }));
+  }
+
+  function updateSourceUi(): void {
+    const hasPreview = previewUrl !== null;
+    sourcePreview.classList.toggle('hidden', !hasPreview || cameraActive);
+    drop.classList.toggle('hidden', hasPreview || cameraActive);
+    cameraBox.classList.toggle('hidden', !cameraActive);
+  }
+
+  function renderSourceCaption(): void {
+    if (!previewDims) {
+      sourceCaption.textContent = '';
+      return;
+    }
+    sourceCaption.textContent = t('qr.imageLoaded', { w: previewDims.w, h: previewDims.h });
+  }
+
+  function showPreview(url: string, w: number, h: number): void {
+    if (previewUrl && previewUrl !== url) URL.revokeObjectURL(previewUrl);
+    previewUrl = url;
+    previewDims = { w, h };
+    previewImage.src = url;
+    renderSourceCaption();
+    updateSourceUi();
+  }
+
+  function clearPreview(): void {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+    previewDims = null;
+    previewImage.removeAttribute('src');
+    renderSourceCaption();
+    updateSourceUi();
   }
 
   const scratch = document.createElement('canvas');
@@ -259,11 +300,12 @@ export function mountQrcodePage(): void {
       return;
     }
     clearResult();
+    clearPreview();
     setDecStatus('working', () => t('qr.status.decoding'));
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      URL.revokeObjectURL(url);
+      showPreview(url, img.naturalWidth, img.naturalHeight);
       try {
         const text = decodeImageElement(img);
         if (text === null) setDecStatus('error', () => t('qr.errNoQr'));
@@ -275,6 +317,7 @@ export function mountQrcodePage(): void {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
+      clearPreview();
       setDecStatus('error', () => t('qr.errImage'));
     };
     img.src = url;
@@ -299,9 +342,14 @@ export function mountQrcodePage(): void {
       .catch(() => setDecStatus('error', () => t('qr.errDropNotImage')));
   }
 
+  function setDragOver(active: boolean): void {
+    drop.classList.toggle('dragover', active);
+    sourceBody.classList.toggle('dragover', active);
+  }
+
   function handleDrop(e: DragEvent): void {
     e.preventDefault();
-    drop.classList.remove('dragover');
+    setDragOver(false);
     const data = e.dataTransfer;
     const file = extractImageFile(data);
     if (file) {
@@ -323,16 +371,16 @@ export function mountQrcodePage(): void {
   document.addEventListener('dragenter', (e) => {
     if (!isDecodeVisible()) return;
     e.preventDefault();
-    drop.classList.add('dragover');
+    setDragOver(true);
   });
   document.addEventListener('dragover', (e) => {
     if (!isDecodeVisible()) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-    drop.classList.add('dragover');
+    setDragOver(true);
   });
   document.addEventListener('dragleave', (e) => {
-    if (!e.relatedTarget) drop.classList.remove('dragover');
+    if (!e.relatedTarget) setDragOver(false);
   });
   document.addEventListener('drop', (e) => {
     if (!isDecodeVisible()) return;
@@ -416,6 +464,7 @@ export function mountQrcodePage(): void {
 
   $('qrClearDecode').addEventListener('click', () => {
     clearResult();
+    clearPreview();
     fileInput.value = '';
     setDecStatus('idle', () => t('qr.status.ready'));
   });
@@ -455,8 +504,7 @@ export function mountQrcodePage(): void {
 
   function updateCameraUi(): void {
     cameraBtn.textContent = t(cameraActive || cameraPending ? 'qr.cameraStop' : 'qr.cameraStart');
-    cameraBox.classList.toggle('hidden', !cameraActive);
-    drop.classList.toggle('hidden', cameraActive);
+    updateSourceUi();
   }
 
   function stopCamera(silent = false): void {
@@ -595,6 +643,7 @@ export function mountQrcodePage(): void {
     renderEncStatus();
     renderDecStatus();
     renderPreviewInfo();
+    renderSourceCaption();
     updateCameraUi();
   });
 
