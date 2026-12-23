@@ -203,4 +203,74 @@ check('randomness: two builds differ', () => {
   assert.notEqual(a.code, b.code);
 });
 
+// ---------------------------------------------------------------------------
+// QR code (qrcode-generator + jsQR)
+// ---------------------------------------------------------------------------
+console.log('QR code');
+const qrMod = await bundleTo('src/tools/qrcode/qr.ts', 'qr.mjs', 'node', 'esm');
+const { encodeQr, rasterizeMatrix, decodeRgba, buildQrSvg, QrError, EC_CAPACITY_BYTES } = qrMod;
+
+check('round trip: ASCII / URL / Chinese / emoji / multiline across all EC levels', () => {
+  const samples = [
+    'hello',
+    'https://example.com/path?q=1&lang=zh-CN',
+    '你好，世界！二维码本地生成',
+    '多行文本\nline 2\r\n\tTAB 🚀 emoji 👨‍👩‍👧‍👦',
+    JSON.stringify({ name: '二维码', items: [1, 2, 3] }),
+  ];
+  for (const s of samples) {
+    for (const level of ['L', 'M', 'Q', 'H']) {
+      const m = encodeQr(s, level);
+      assert.equal(m.bytes, Buffer.byteLength(s, 'utf8'), `byte length mismatch @ ${level}`);
+      const raster = rasterizeMatrix(m, { scale: 3, margin: 4 });
+      const decoded = decodeRgba(raster.data, raster.width, raster.height);
+      assert.equal(decoded, s, `round trip failed for ${JSON.stringify(s)} @ ${level}`);
+    }
+  }
+});
+
+check('version grows with content and matches module count', () => {
+  const small = encodeQr('a', 'M');
+  const big = encodeQr('a'.repeat(1000), 'M');
+  assert.equal(small.version, 1);
+  assert.equal(small.size, 21);
+  assert.equal(small.modules.length, 21 * 21);
+  assert.ok(big.version > small.version);
+  assert.equal(big.size, 17 + 4 * big.version);
+  const raster = rasterizeMatrix(big, { scale: 2, margin: 4 });
+  assert.equal(decodeRgba(raster.data, raster.width, raster.height), 'a'.repeat(1000));
+});
+
+check('near-capacity text encodes (version 40) and overflow is rejected', () => {
+  const limit = EC_CAPACITY_BYTES.L;
+  const m = encodeQr('x'.repeat(limit), 'L');
+  assert.equal(m.version, 40);
+  assert.throws(
+    () => encodeQr('x'.repeat(limit + 1), 'L'),
+    (e) => e instanceof QrError && e.code === 'tooLong' && e.max === limit && e.level === 'L',
+  );
+  assert.throws(() => encodeQr('', 'M'), (e) => e instanceof QrError && e.code === 'empty');
+});
+
+check('inverted colors still decode; blank pixels return null', () => {
+  const m = encodeQr('inverted', 'M');
+  const inv = rasterizeMatrix(m, { scale: 4, margin: 4, fg: [255, 255, 255], bg: [0, 0, 0] });
+  assert.equal(decodeRgba(inv.data, inv.width, inv.height), 'inverted');
+  const blank = new Uint8ClampedArray(64 * 64 * 4).fill(255);
+  assert.equal(decodeRgba(blank, 64, 64), null);
+  assert.equal(decodeRgba(new Uint8ClampedArray(0), 0, 0), null);
+});
+
+check('SVG output is well-formed and keeps module geometry', () => {
+  const m = encodeQr('svg check', 'M');
+  const svg = buildQrSvg(m, { targetSize: 384, margin: 4, fg: '#112233', bg: '#ffffff' });
+  const total = m.size + 8;
+  const scale = Math.floor(384 / total);
+  assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(svg.includes(`viewBox="0 0 ${total} ${total}"`));
+  assert.ok(svg.includes(`width="${total * scale}"`));
+  assert.ok(svg.includes('fill="#112233"'));
+  assert.ok(svg.endsWith('</svg>\n'));
+});
+
 console.log(`\nAll ${passed} checks passed.`);

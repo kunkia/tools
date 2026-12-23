@@ -79,8 +79,8 @@ async function goto(path) {
 
 // ---- Home -----------------------------------------------------------------
 await goto('/');
-assert((await evaluate(`document.querySelectorAll('#toolGrid .tool-card').length`)) === 3, 'home: 3 tool cards rendered from registry');
-assert((await evaluate(`document.querySelectorAll('.site-nav .nav-link').length`)) === 2, 'home: nav links only list built-in tools');
+assert((await evaluate(`document.querySelectorAll('#toolGrid .tool-card').length`)) === 4, 'home: 4 tool cards rendered from registry');
+assert((await evaluate(`document.querySelectorAll('.site-nav .nav-link').length`)) === 3, 'home: nav links only list built-in tools');
 // normalize to zh for deterministic checks
 await evaluate(`document.querySelector('[data-lang-set="zh"]').click()`);
 await sleep(150);
@@ -100,8 +100,8 @@ await evaluate(`document.querySelector('[data-lang-set="en"]').click()`);
 await sleep(150);
 assert((await evaluate(`document.documentElement.getAttribute('data-lang')`)) === 'en', 'lang: en applied');
 assert((await evaluate(`document.title`)) === 'Dev Tools', 'lang: title updated');
-assert((await evaluate(`Array.from(document.querySelectorAll('#toolGrid h3')).map(n => n.textContent).join('|')`)) === 'Base64 Encoder / Decoder|JS Code Obfuscator|LAN File Transfer', 'lang: home cards re-rendered in English');
-assert((await evaluate(`(() => { const a = document.querySelectorAll('#toolGrid .tool-card')[2]; return a.href + '|' + a.target + '|' + a.rel; })()`)) === 'https://lanshare.luckyheath.com/|_blank|noopener noreferrer', 'home: external tool opens in new tab');
+assert((await evaluate(`Array.from(document.querySelectorAll('#toolGrid h3')).map(n => n.textContent).join('|')`)) === 'Base64 Encoder / Decoder|JS Code Obfuscator|QR Code|LAN File Transfer', 'lang: home cards re-rendered in English');
+assert((await evaluate(`(() => { const a = document.querySelectorAll('#toolGrid .tool-card')[3]; return a.href + '|' + a.target + '|' + a.rel; })()`)) === 'https://lanshare.luckyheath.com/|_blank|noopener noreferrer', 'home: external tool opens in new tab');
 
 // ---- global persistence across pages --------------------------------------
 await goto('/obfuscator/');
@@ -192,6 +192,104 @@ assert(enc2.includes('\n') && !/[+/=]/.test(enc2), 'base64: url-safe + no paddin
 await evaluate(`(() => { document.getElementById('b64Input').value = 'aGVsbG8*'; document.getElementById('b64Decode').click(); })()`);
 assert((await evaluate(`document.getElementById('b64StatusDot').className`)).includes('error'), 'base64: invalid char shows error status');
 assert((await evaluate(`document.getElementById('b64StatusText').textContent`)).includes('*'), 'base64: error message names the bad character');
+
+// ---- QR Code page ----------------------------------------------------------
+await goto('/qrcode/');
+assert((await evaluate(`document.documentElement.getAttribute('data-lang')`)) === 'zh', 'qrcode: zh language persisted');
+assert((await evaluate(`document.querySelectorAll('.site-nav .nav-link').length`)) === 3, 'qrcode: nav lists 3 built-in tools');
+assert((await evaluate(`document.querySelector('#qrTabEncode').classList.contains('active')`)) === true, 'qrcode: encode tab active by default');
+assert((await evaluate(`document.getElementById('qrDecodePane').classList.contains('hidden')`)) === true, 'qrcode: decode pane hidden by default');
+assert((await evaluate(`document.getElementById('qrCameraBox').classList.contains('hidden')`)) === true, 'qrcode: camera box hidden by default (not auto-started)');
+
+// text -> QR code
+const qrText = '你好，二维码！https://example.com/a?b=1';
+await evaluate(`(() => { const el = document.getElementById('qrText'); el.value = ${JSON.stringify(qrText)}; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await sleep(150);
+assert((await evaluate(`document.getElementById('qrCanvas').classList.contains('hidden')`)) === false, 'qrcode: canvas shown after typing');
+assert((await evaluate(`document.getElementById('qrCanvas').width`)) > 100, 'qrcode: canvas has pixels');
+assert((await evaluate(`document.getElementById('qrEncStatusText').textContent`)) === '已生成二维码', 'qrcode: encode status ok (zh)');
+assert((await evaluate(`document.getElementById('qrPreviewInfo').textContent`)).includes('版本'), 'qrcode: preview shows version/size info');
+
+// QR code -> text via drag-drop of the generated PNG (exercises canvas -> file -> image decode in-browser)
+await evaluate(`document.getElementById('qrTabDecode').click()`);
+assert((await evaluate(`document.getElementById('qrDecodePane').classList.contains('hidden')`)) === false, 'qrcode: decode pane shown after tab switch');
+await evaluate(`(async () => {
+  const canvas = document.getElementById('qrCanvas');
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+  const file = new File([blob], 'qr.png', { type: 'image/png' });
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  const drop = document.getElementById('qrDrop');
+  drop.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  drop.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+})()`, true);
+await sleep(600);
+assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: drop PNG decodes back to original text');
+assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)).includes('识别成功'), 'qrcode: decode status ok (zh)');
+
+// decode tab: no QR in a blank image reports a clear error
+await evaluate(`(async () => {
+  const c = document.createElement('canvas'); c.width = 120; c.height = 120;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 120, 120);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'blank.png', { type: 'image/png' });
+  const dt = new DataTransfer(); dt.items.add(file);
+  document.getElementById('qrDrop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+})()`, true);
+await sleep(400);
+assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)) === '未在图片中识别到二维码', 'qrcode: blank image reports no QR found');
+
+// placeholder-style image input path (file picker change event)
+await evaluate(`(async () => {
+  const c = document.createElement('canvas'); c.width = 180; c.height = 180;
+  const qrCanvas = document.getElementById('qrCanvas');
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 180, 180); ctx.drawImage(qrCanvas, 0, 0, 180, 180);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'small.png', { type: 'image/png' });
+  const dt = new DataTransfer(); dt.items.add(file);
+  const input = document.getElementById('qrFile');
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+})()`, true);
+await sleep(600);
+assert((await evaluate(`document.getElementById('qrResult').value`)) === qrText, 'qrcode: downscaled image still decodes via file picker');
+
+// camera lifecycle: click to start with fake media device, click again to stop
+await evaluate(`document.getElementById('qrCameraBtn').click()`);
+for (let i = 0; i < 40; i++) {
+  if ((await evaluate(`document.getElementById('qrCameraBox').classList.contains('hidden')`)) === false) break;
+  await sleep(100);
+}
+assert((await evaluate(`document.getElementById('qrCameraBox').classList.contains('hidden')`)) === false, 'qrcode: camera preview shown after clicking start');
+assert((await evaluate(`document.getElementById('qrCameraBtn').textContent`)) === '关闭摄像头', 'qrcode: button switches to stop label');
+assert((await evaluate(`document.getElementById('qrDecStatusText').textContent`)) === '正在扫码…', 'qrcode: status shows scanning');
+assert((await evaluate(`document.getElementById('qrDrop').classList.contains('hidden')`)) === true, 'qrcode: drop zone hidden while camera active');
+await evaluate(`document.getElementById('qrCameraBtn').click()`);
+await sleep(200);
+assert((await evaluate(`document.getElementById('qrCameraBox').classList.contains('hidden')`)) === true, 'qrcode: camera preview hidden after clicking stop');
+assert((await evaluate(`document.getElementById('qrCameraBtn').textContent`)) === '开启摄像头扫码', 'qrcode: button label reverts after stop');
+assert((await evaluate(`document.getElementById('qrDrop').classList.contains('hidden')`)) === false, 'qrcode: drop zone restored after stop');
+
+// capacity error + clear
+await evaluate(`document.getElementById('qrTabEncode').click()`);
+await evaluate(`(() => { const el = document.getElementById('qrText'); el.value = 'x'.repeat(3000); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await sleep(150);
+assert((await evaluate(`document.getElementById('qrEncStatusDot').className`)).includes('error'), 'qrcode: oversized text shows error status');
+assert((await evaluate(`document.getElementById('qrEncStatusText').textContent`)).includes('内容过长'), 'qrcode: overflow message explains the limit');
+assert((await evaluate(`document.getElementById('qrCanvas').classList.contains('hidden')`)) === true, 'qrcode: preview hidden on overflow');
+await evaluate(`document.getElementById('qrClearText').click()`);
+assert((await evaluate(`document.getElementById('qrText').value`)) === '' && (await evaluate(`document.getElementById('qrEncStatusText').textContent`)) === '就绪', 'qrcode: clear resets text and status');
+// in-place language switch re-renders dynamic labels
+await evaluate(`(() => { const el = document.getElementById('qrText'); el.value = 'hello'; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await evaluate(`document.querySelector('[data-lang-set="en"]').click()`);
+await sleep(150);
+assert((await evaluate(`document.getElementById('qrEncStatusText').textContent`)) === 'QR code generated', 'qrcode: dynamic status re-rendered in English');
+assert((await evaluate(`document.getElementById('qrTabEncode').textContent + '|' + document.getElementById('qrTabDecode').textContent`)) === 'Text → QR Code|QR Code → Text', 'qrcode: tab labels in English');
+await evaluate(`document.querySelector('[data-lang-set="zh"]').click()`);
+await sleep(150);
+
+// no network requests are made by the QR page beyond its own static assets
+assert(!(await evaluate(`performance.getEntriesByType('resource').some((r) => !r.name.startsWith(location.origin))`)), 'qrcode: no third-party / cross-origin resources loaded');
 
 // console errors collected during the whole session
 const errors = cdp.events.filter((e) => e.method === 'Runtime.exceptionThrown');

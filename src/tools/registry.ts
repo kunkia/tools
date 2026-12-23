@@ -33,6 +33,13 @@ export const TOOLS: ToolDef[] = [
     icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 4.5-3.3 8.6-8 10-4.7-1.4-8-5.5-8-10V6l8-4z"/><path d="M9 11l3 3 3-4"/></svg>',
   },
   {
+    id: 'qrcode',
+    path: '/qrcode/',
+    nameKey: 'tool.qrcode.name',
+    descKey: 'tool.qrcode.desc',
+    icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M17 17v.01"/></svg>',
+  },
+  {
     id: 'lanshare',
     url: 'https://lanshare.luckyheath.com/',
     nameKey: 'tool.lanshare.name',

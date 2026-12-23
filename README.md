@@ -8,6 +8,7 @@
 |---|---|---|
 | Base64 编解码 | `/base64/` | 文本 ↔ Base64，UTF-8 安全，支持 URL-safe、padding、每 76 字符换行 |
 | JS 代码混淆 | `/obfuscator/` | 将 JavaScript 编译为 VM 字节码（nodejs_obfuscator 作用域链 VM 引擎），支持预设/开关、运行沙箱、下载 |
+| 二维码 | `/qrcode/` | 文字 ↔ 二维码：本地生成（容错等级、尺寸、配色，下载 PNG/SVG、复制图片）；上传 / 拖拽 / 粘贴图片或摄像头扫码识别，全程浏览器本地处理 |
 
 ## 技术栈
 
@@ -37,12 +38,15 @@ tools/
 │  │  ├─ registry.ts           # 工具注册表（新增工具只需改这里 + 加页面）
 │  │  ├─ home.ts               # 首页卡片渲染
 │  │  ├─ base64/page.ts        # Base64 页面逻辑
-│  │  └─ obfuscator/
-│  │     ├─ page.ts            # 混淆页逻辑（选项/预设/输出/统计/sandbox 运行）
-│  │     └─ engine/
-│  │        ├─ types.ts        # 引擎无关的统一接口（开关 + 下拉选项）
-│  │        └─ nodejs-vm.ts    # nodejs_obfuscator 适配器
-│  ├─ entries/                 # 三个页面入口（home / base64 / obfuscator）
+│  │  ├─ obfuscator/
+│  │  │  ├─ page.ts            # 混淆页逻辑（选项/预设/输出/统计/sandbox 运行）
+│  │  │  └─ engine/
+│  │  │     ├─ types.ts        # 引擎无关的统一接口（开关 + 下拉选项）
+│  │  │     └─ nodejs-vm.ts    # nodejs_obfuscator 适配器
+│  │  └─ qrcode/
+│  │     ├─ qr.ts              # 二维码编解码核心（qrcode-generator + jsQR 封装，无 DOM 依赖部分可单测）
+│  │     └─ page.ts            # 二维码页逻辑（生成、下载/复制、图片/粘贴/摄像头识别）
+│  ├─ entries/                 # 四个页面入口（home / base64 / obfuscator / qrcode）
 │  ├─ pages/                   # HTML 模板（构建时注入 bootstrap）
 │  ├─ styles/app.css           # 全局样式与深浅色调色板
 │  ├─ api/                     # API 层（/api/* 接口，运行在 Worker 运行时）
@@ -56,7 +60,7 @@ tools/
 │  ├─ vendor-uglify.mjs        # 从 node_modules/uglify-js 生成单文件 CommonJS 包
 │  └─ obf-cli.mjs              # 本地 CLI：npm run obf:cli -- input.js -o output.js
 ├─ tests/
-│  ├─ run.mjs                  # 单测：Base64 向量/边界 + 混淆四档预设运行一致性
+│  ├─ run.mjs                  # 单测（20 项）：Base64 向量/边界 + 混淆四档预设运行一致性 + 二维码往返
 │  └─ e2e-browser.mjs          # 可选：无头 Edge/Chrome CDP 冒烟测试
 ├─ LICENSE
 ├─ wrangler.toml               # Workers 配置（main = src/worker.ts，assets = dist）
@@ -82,7 +86,7 @@ npm install
 npm run build        # 构建到 dist/
 npm run dev          # 构建 + 启动本地预览（默认 http://localhost:8788）
 npm run typecheck    # tsc --noEmit
-npm test             # 单元测试（15 项：Base64 + 混淆预设差分）
+npm test             # 单元测试（20 项：Base64 + 混淆预设差分 + 二维码编解码往返）
 npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-obfuscate 等，--help 看全部）
 ```
 
@@ -97,7 +101,9 @@ npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-
 
 ## API
 
-`/api/*` 是**可选的编程接口**，供脚本、curl 等外部调用。**本站页面完全不调用这些接口**：Base64 编解码、JS 混淆、混淆产物沙箱运行都在浏览器本地完成，打开和使用页面不会产生任何 `/api` 请求，只加载静态资源。接口运行在服务端 Worker 运行时，受其 CPU 时间限制，大文件或大批量处理请直接在页面上操作。
+`/api/*` 是**可选的编程接口**，供脚本、curl 等外部调用。**本站页面完全不调用这些接口**：Base64 编解码、JS 混淆、混淆产物沙箱运行、二维码生成与识别都在浏览器本地完成，打开和使用页面不会产生任何 `/api` 请求，只加载静态资源。接口运行在服务端 Worker 运行时，受其 CPU 时间限制，大文件或大批量处理请直接在页面上操作。
+
+二维码页使用的 `qrcode-generator`（生成）与 `jsQR`（识别）已随页面打包进 `dist/assets/qrcode.js`，不加载任何第三方 CDN；摄像头扫码由 `getUserMedia` 在浏览器内取帧并本地解码，画面与识别结果都不会上传（摄像头需要 HTTPS 或 localhost，且由按钮手动开启，默认不启动）。
 
 所有接口返回 JSON，跨域开放（`Access-Control-Allow-Origin: *`），请求体上限 512 KB（超出返回 413 `payload_too_large`），请求方法不符返回 405 `method_not_allowed`。
 
@@ -155,7 +161,7 @@ npm run obf:cli -- input.js -o output.js   # 引擎 CLI（--strength max / --no-
 4. 在 `scripts/build.mjs` 的 `entries` 与 `pages` 列表中登记该页面。
 5. 如需服务端能力，在 `src/api/` 新增 handler（签名 `(request: Request) => Promise<Response>`），并在 `src/worker.ts` 的 `ROUTES` 中登记路径。
 
-绝大多数工具（二维码、图片水印等）算力都在浏览器端，新增时**不需要碰 `worker.ts`**，只有真正需要服务端的工具才加路由。
+绝大多数工具（图片水印等）算力都在浏览器端，新增时**不需要碰 `worker.ts`**，只有真正需要服务端的工具才加路由。
 
 新页面天然继承全局主题、语言与导航。
 

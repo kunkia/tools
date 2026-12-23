@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-theme-pref="system" data-lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" id="metaThemeColor" content="#0f0f12">
+  <meta name="color-scheme" content="dark light">
+  <title>QR Code - Dev Tools</title>
+  <!--BOOTSTRAP-->
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="qrcode">
+  <header id="site-header" class="site-header"></header>
+  <main class="container tool-page">
+    <h1 class="page-title" data-i18n="tool.qrcode.name">QR Code</h1>
+    <p class="page-sub" data-i18n="tool.qrcode.desc"></p>
+
+    <div class="tabs qr-tabs" role="tablist">
+      <button type="button" class="tab active" id="qrTabEncode" role="tab" aria-selected="true" data-i18n="qr.tabEncode"></button>
+      <button type="button" class="tab" id="qrTabDecode" role="tab" aria-selected="false" data-i18n="qr.tabDecode"></button>
+    </div>
+
+    <section id="qrEncodePane" class="qr-grid" role="tabpanel">
+      <div class="panel">
+        <div class="panel-head">
+          <span data-i18n="qr.textInput"></span>
+          <span class="count" id="qrTextCount">0</span>
+        </div>
+        <textarea id="qrText" class="mono-input qr-text-input" spellcheck="false" data-i18n-ph="qr.textPh"></textarea>
+        <div class="qr-options">
+          <label class="qr-field">
+            <span data-i18n="qr.optLevel"></span>
+            <select id="qrLevel" class="option-select">
+              <option value="L">L · 7%</option>
+              <option value="M" selected>M · 15%</option>
+              <option value="Q">Q · 25%</option>
+              <option value="H">H · 30%</option>
+            </select>
+          </label>
+          <label class="qr-field">
+            <span data-i18n="qr.optSize"></span>
+            <select id="qrSize" class="option-select">
+              <option value="256">256 px</option>
+              <option value="384" selected>384 px</option>
+              <option value="512">512 px</option>
+              <option value="1024">1024 px</option>
+            </select>
+          </label>
+          <label class="qr-field">
+            <span data-i18n="qr.optFg"></span>
+            <input type="color" id="qrFg" class="qr-color" value="#000000">
+          </label>
+          <label class="qr-field">
+            <span data-i18n="qr.optBg"></span>
+            <input type="color" id="qrBg" class="qr-color" value="#ffffff">
+          </label>
+        </div>
+        <div class="action-bar">
+          <button type="button" class="btn btn-primary" id="qrDownloadPng" data-i18n="qr.downloadPng"></button>
+          <button type="button" class="btn btn-secondary" id="qrDownloadSvg" data-i18n="qr.downloadSvg"></button>
+          <button type="button" class="btn btn-secondary" id="qrCopyImage" data-i18n="qr.copyImage"></button>
+          <button type="button" class="btn btn-secondary" id="qrClearText" data-i18n="qr.clear"></button>
+          <span class="status"><span class="status-dot idle" id="qrEncStatusDot"></span><span id="qrEncStatusText"></span></span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span data-i18n="qr.preview"></span>
+          <span class="count" id="qrPreviewInfo"></span>
+        </div>
+        <div class="qr-preview-body">
+          <span class="qr-placeholder" id="qrPlaceholder" data-i18n="qr.previewPh"></span>
+          <canvas id="qrCanvas" class="qr-canvas hidden"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="qrDecodePane" class="qr-grid hidden" role="tabpanel">
+      <div class="panel">
+        <div class="panel-head">
+          <span data-i18n="qr.imageInput"></span>
+        </div>
+        <div class="qr-source-body">
+          <div class="qr-drop" id="qrDrop" tabindex="0" role="button" aria-describedby="qrDropHint">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M20 17v.01M17 20v.01"/></svg>
+            <p class="qr-drop-title" data-i18n="qr.dropTitle"></p>
+            <p class="qr-drop-hint" id="qrDropHint" data-i18n="qr.dropHint"></p>
+          </div>
+          <div class="qr-camera hidden" id="qrCameraBox">
+            <video id="qrVideo" playsinline muted></video>
+            <span class="qr-camera-hint" data-i18n="qr.cameraHint"></span>
+          </div>
+        </div>
+        <div class="action-bar">
+          <button type="button" class="btn btn-primary" id="qrPick" data-i18n="qr.pickImage"></button>
+          <button type="button" class="btn btn-secondary" id="qrCameraBtn"></button>
+          <button type="button" class="btn btn-secondary" id="qrClearDecode" data-i18n="qr.clear"></button>
+          <span class="status"><span class="status-dot idle" id="qrDecStatusDot"></span><span id="qrDecStatusText"></span></span>
+        </div>
+        <input type="file" id="qrFile" accept="image/*" hidden>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span data-i18n="qr.result"></span>
+          <span class="count" id="qrResultCount">0</span>
+        </div>
+        <textarea id="qrResult" class="mono-input qr-text-input" spellcheck="false" readonly data-i18n-ph="qr.resultPh"></textarea>
+        <div class="action-bar">
+          <button type="button" class="btn btn-secondary" id="qrCopyResult" data-i18n="qr.copy"></button>
+          <button type="button" class="btn btn-secondary" id="qrDownloadTxt" data-i18n="qr.downloadTxt"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="container site-footer">
+    <p data-i18n="home.note"></p>
+  </footer>
+  <script type="module" src="/assets/qrcode.js"></script>
+</body>
+</html>

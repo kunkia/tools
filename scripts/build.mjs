@@ -45,6 +45,7 @@ await build({
     home: abs('src/entries/home.ts'),
     base64: abs('src/entries/base64.ts'),
     obfuscator: abs('src/entries/obfuscator.ts'),
+    qrcode: abs('src/entries/qrcode.ts'),
   },
   bundle: true,
   format: 'esm',
@@ -63,6 +64,7 @@ const pages = [
   { name: 'home', out: 'index.html' },
   { name: 'base64', out: 'base64/index.html' },
   { name: 'obfuscator', out: 'obfuscator/index.html' },
+  { name: 'qrcode', out: 'qrcode/index.html' },
 ];
 for (const page of pages) {
   const tpl = fs.readFileSync(abs(`src/pages/${page.name}.html`), 'utf8');
